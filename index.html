@@ -12260,6 +12260,17 @@ function skyOrdFix(o,ord){
 var skoTr0=trSync;trSync=function(dt){skoTr0(dt);try{skyOrdFix(sunSpr,-1.8);if(typeof stars!=='undefined')skyOrdFix(stars,-1.7);if(typeof SKY!=='undefined'&&SKY.moon)skyOrdFix(SKY.moon,-1.75);}catch(e){}};
 skyOrdFix(sunSpr,-1.8);
 /* ===== FINE ORDINE DEL CIELO ===== */
+/* ================= LINK DI PROVA PER LE FESTE: ?festa=Paliano fa festa oggi in quel paese; &luce=notte (o tramonto, giorno) fissa la luce
+   (solo per questa visita: non cambia le opzioni salvate) ================= */
+var FLK=(function(){var q=String(location.search||''),o={};
+  var m=/[?&]festa=([^&]*)/.exec(q);if(m){var n=decodeURIComponent(m[1].replace(/\+/g,' ')).trim().toLowerCase();Object.keys(FESTE).forEach(function(k){if(k.toLowerCase()===n)o.town=k;});if(!o.town&&n)o.town=n;}
+  var l=/[?&]luce=([^&]*)/.exec(q);if(l){l=decodeURIComponent(l[1]).toLowerCase();o.luce=l==='notte'?'night':l==='tramonto'?'dusk':l==='giorno'?'day':null;}
+  return o;})();
+if(FLK.town){var flkSaint0=fstSaint;fstSaint=function(name,D){
+  if(name.toLowerCase()===String(FLK.town).toLowerCase()&&(opts.festa||'real')!=='off'){var F=FESTE[name];return F?F[0]:'il santo patrono';}
+  return flkSaint0(name,D);};}
+if(FLK.luce){opts.light=FLK.luce;try{applyLight();}catch(e){}}   /* solo in memoria: le opzioni salvate restano quelle di prima */
+/* ===== FINE LINK FESTE ===== */
 /* ================= FERENTINO: Sant'Agata con l'ITE, San Francesco con il «Martino Filetico», il Testamento di Aulo Quintilio Prisco, le porte della città =================
    Modelli fatti su misura dalle foto. Ognuno si sposta e si ruota in modalità God (Q/E) come le altre costruzioni. */
 var FER={def:{
