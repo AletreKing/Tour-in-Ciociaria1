@@ -12271,6 +12271,149 @@ if(FLK.town){var flkSaint0=fstSaint;fstSaint=function(name,D){
   return flkSaint0(name,D);};}
 if(FLK.luce){opts.light=FLK.luce;try{applyLight();}catch(e){}}   /* solo in memoria: le opzioni salvate restano quelle di prima */
 /* ===== FINE LINK FESTE ===== */
+/* ================= CIELO 2: di giorno un biplano con lo striscione della scuola e due mongolfiere con lo striscione della
+   logistica; di notte, ogni tanto, un satellite: toccandolo si scopre dov'è adesso la Stazione Spaziale Internazionale ================= */
+var CL2={g:new THREE.Group(),bp:null,bpT:45,mg:null,mgT:25,sat:null,satT:40,iss:null};scene.add(CL2.g);
+function cl2Day(){return world==='net'&&(LGT.dark||0)<.3&&!WX.rain&&!WX.snow&&!WX.storm&&!(WX.fog>.5);}
+function cl2Free(){return state==='drive'&&!paused;}
+/* lo striscione: testo leggibile dai due lati, che ondeggia */
+function cl2Banner(txt,L,H,bg,fg,bd){
+  var c=document.createElement('canvas');c.width=2048;c.height=Math.round(2048*H/L);var x=c.getContext('2d'),w=c.width,h=c.height;
+  x.fillStyle=bg;x.fillRect(0,0,w,h);x.strokeStyle=bd;x.lineWidth=h*.09;x.strokeRect(h*.06,h*.06,w-h*.12,h-h*.12);
+  var fs=h*.56;x.font='900 '+fs+'px "Arial Black",Arial,sans-serif';while(x.measureText(txt).width>w*.93&&fs>10){fs-=4;x.font='900 '+fs+'px "Arial Black",Arial,sans-serif';}
+  x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h*.54);
+  var t1=new THREE.CanvasTexture(c);t1.anisotropy=8;var t2=t1.clone();t2.needsUpdate=true;t2.wrapS=THREE.RepeatWrapping;t2.repeat.x=-1;t2.offset.x=1;
+  var N=28,geo=new THREE.PlaneGeometry(L,H,N,1);
+  var a=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:t1,side:THREE.FrontSide})),b=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:t2,side:THREE.BackSide}));
+  var g=new THREE.Group();g.add(a,b);g.userData={geo:geo,L:L,x0:Float32Array.from(geo.attributes.position.array)};return g;}
+function cl2Wave(B,t,amp,fixEnd){   /* onde lungo lo striscione (asse x della geometria), spostando lungo z */
+  var u=B.userData,p=u.geo.attributes.position,a=p.array,x0=u.x0;
+  for(var i=0;i<p.count;i++){var X=x0[i*3],f=(X/u.L+.5);var k=fixEnd?Math.sin(f*Math.PI):f;a[i*3+2]=Math.sin(t*7-X*.45)*amp*k;}
+  p.needsUpdate=true;u.geo.computeVertexNormals();}
+function cl2Drop(o){CL2.g.remove(o);o.traverse(function(n){if(n.geometry)n.geometry.dispose();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(function(m){if(m.map)m.map.dispose();m.dispose();});}});}
+/* ---------- il biplano ---------- */
+function cl2Biplane(){
+  var F=new GB(),red=hc(0xc0262d),yel=hc(0xf2c230),dk=hc(0x2a2a2a),wh=hc(0xf2f2f2);
+  cbox(F,0,0,0,1,1.1,6.2,red);cbox(F,0,.05,3.3,1.2,1.2,.6,dk);cbox(F,0,.7,-.2,.8,.35,1.2,dk);   /* fusoliera, muso, abitacolo */
+  cbox(F,0,-.45,.6,9,.12,1.4,yel);cbox(F,0,1.05,.8,9.6,.12,1.4,yel);   /* le due ali */
+  [-3.6,-1.2,1.2,3.6].forEach(function(s){cbox(F,s,.3,.6,.08,1.45,.08,dk);});
+  cbox(F,0,.2,-2.9,3.2,.1,.9,yel);cbox(F,0,.8,-3,.1,1.3,.8,red);cbox(F,0,-1,1.2,1.6,.08,.08,dk);cbox(F,.75,-1.25,1.2,.15,.5,.5,dk);cbox(F,-.75,-1.25,1.2,.15,.5,.5,dk);
+  cbox(F,4.5,-.45,.6,.1,.13,1.42,wh);cbox(F,-4.5,-.45,.6,.1,.13,1.42,wh);
+  var g=new THREE.Group(),body=F.mesh(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));g.add(body);
+  var pr=new THREE.Mesh(new THREE.CircleGeometry(1.15,20),new THREE.MeshBasicMaterial({color:0x888888,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));pr.position.set(0,.05,3.65);g.add(pr);
+  var bl=new THREE.Mesh(new THREE.BoxGeometry(2.2,.18,.06),new THREE.MeshLambertMaterial({color:0x3a2a1a}));bl.position.copy(pr.position);g.add(bl);
+  /* la corda e lo striscione dietro */
+  var rope=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,11),new THREE.MeshBasicMaterial({color:0x222222}));rope.position.set(0,-.3,-8.6);g.add(rope);
+  var B=cl2Banner('Liceo tecnologico AFM di Ferentino',30,3.6,'#ffffff','#1d3d8f','#c0262d');
+  B.rotation.y=Math.PI/2;B.position.set(0,-.6,-14.2-15);g.add(B);
+  g.userData={bl:bl,B:B};return g;}
+function cl2BpSpawn(){
+  var r=Math.random,ang=r()*Math.PI*2,sx=Math.sin(ang),sz=Math.cos(ang),sp=33,T=26,side=(r()<.5?-1:1)*(110+r()*150);
+  var fx=Math.sin(car.th),fz=Math.cos(car.th),cx=car.x+fx*120,cz=car.z+fz*120;   /* passa poco davanti a chi guida */
+  var px=cx+sz*side,pz=cz-sx*side,top=-1e9;for(var k=-6;k<=6;k++){var tx=px+sx*sp*T*k/6,tz=pz+sz*sp*T*k/6;top=Math.max(top,terrH(tx,tz));}
+  var y=Math.max(terrH(car.x,car.z)+85+r()*40,top+45);
+  var g=cl2Biplane();CL2.g.add(g);g.rotation.y=ang;
+  CL2.bp={g:g,x:px-sx*sp*T,z:pz-sz*sp*T,y:y,vx:sx*sp,vz:sz*sp,t:0,life:2*T,ang:ang};
+  if(!CL2.bpSaid){CL2.bpSaid=1;try{say('✈️ Guarda in alto: passa un biplano con uno striscione!','',3000);}catch(e){}}}
+/* ---------- le mongolfiere ---------- */
+function cl2Envelope(cols){
+  var c=document.createElement('canvas');c.width=512;c.height=64;var x=c.getContext('2d');
+  for(var i=0;i<16;i++){x.fillStyle=cols[i%cols.length];x.fillRect(i*32,0,32,64);}
+  x.fillStyle='rgba(255,255,255,.85)';x.fillRect(0,26,512,6);
+  var pts=[];for(var k=0;k<=20;k++){var t=k/20,yy=-9+t*20,rr=8.6*Math.pow(Math.sin(Math.PI*(.08+.92*t)),.9)*(t<.35?.35+t/.35*.65:1);pts.push(new THREE.Vector2(Math.max(.01,rr),yy));}
+  var tex=new THREE.CanvasTexture(c);return new THREE.Mesh(new THREE.LatheGeometry(pts,32),new THREE.MeshLambertMaterial({map:tex}));}
+function cl2Balloon(cols){
+  var g=new THREE.Group(),env=cl2Envelope(cols);env.position.y=16;g.add(env);
+  var bk=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.1,1.6),new THREE.MeshLambertMaterial({color:0x8a6234}));bk.position.y=.55;g.add(bk);
+  var rm=new THREE.MeshBasicMaterial({color:0x3a3a3a});
+  [[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].forEach(function(q){var r=new THREE.Mesh(new THREE.BoxGeometry(.05,6.5,.05),rm);r.position.set(q[0]*1.3,4.2,q[1]*1.3);r.rotation.z=-q[0]*.12;r.rotation.x=q[1]*.12;g.add(r);});
+  var fl=new THREE.Mesh(new THREE.ConeGeometry(.35,1.4,8),new THREE.MeshBasicMaterial({color:0xffa030,transparent:true,opacity:.9}));fl.position.y=2.4;fl.visible=false;g.add(fl);
+  [[.5,0],[-.5,0]].forEach(function(q){var p=new THREE.Mesh(new THREE.BoxGeometry(.35,.75,.35),new THREE.MeshLambertMaterial({color:[0x2f4a6b,0x7a2f3a][q[0]>0?0:1]}));p.position.set(q[0],1.4,q[1]);g.add(p);});   /* i due aeronauti */
+  g.userData.fl=fl;return g;}
+function cl2MgSpawn(){
+  var r=Math.random,d=380+r()*300,a=car.th+(r()-.5)*1.4,cx=car.x+Math.sin(a)*d,cz=car.z+Math.cos(a)*d;
+  var nx=car.x-cx,nz=car.z-cz,nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;var ax=-nz,az=nx;   /* lo striscione guarda verso chi arriva; si va di lato */
+  var g=new THREE.Group(),A=cl2Balloon(['#e23b2e','#f6c431','#2f7fd6','#ffffff']),Bl=cl2Balloon(['#2e9e5b','#ffffff','#f39c12','#1d3d8f']);
+  A.position.x=-24;Bl.position.x=24;A.scale.setScalar(1.35);Bl.scale.setScalar(1.35);g.add(A,Bl);
+  var BN=cl2Banner('Opzione logistica - quadriennale',38,7,'#fffaf0','#c0392b','#1d3d8f');BN.position.set(0,-4.5,0);g.add(BN);
+  var rm=new THREE.MeshBasicMaterial({color:0x3a3a3a});[-1,1].forEach(function(s){var r1=new THREE.Mesh(new THREE.BoxGeometry(6.4,.06,.06),rm);r1.position.set(s*21.5,-1.3,0);r1.rotation.z=s*.55;g.add(r1);});
+  g.rotation.y=Math.atan2(-nx,-nz)+Math.PI;   /* il lato del testo (z+) verso chi guarda */
+  var y=terrH(cx,cz)+95+r()*45,top=-1e9;for(var k=-4;k<=4;k++)top=Math.max(top,terrH(cx+ax*k*150,cz+az*k*150));y=Math.max(y,top+70);
+  var sp=2.2+r()*1.6,dir=r()<.5?1:-1;
+  CL2.g.add(g);CL2.mg={g:g,A:A,B:Bl,BN:BN,x:cx,z:cz,y:y,vx:ax*sp*dir,vz:az*sp*dir,t:0};
+  if(!CL2.mgSaid){CL2.mgSaid=1;try{say('🎈 In lontananza: due mongolfiere con uno striscione!','',3000);}catch(e){}}}
+/* ---------- il satellite ---------- */
+var CL2DOT=null;function cl2Dot(){if(CL2DOT)return CL2DOT;var c=document.createElement('canvas');c.width=c.height=64;var x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.18,'rgba(255,250,235,.95)');g.addColorStop(.45,'rgba(220,230,255,.25)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);CL2DOT=new THREE.CanvasTexture(c);return CL2DOT;}
+function cl2SatSpawn(){
+  var r=Math.random,az=r()*Math.PI*2,me=(25+r()*60)*Math.PI/180;
+  var U=new THREE.Vector3(-Math.sin(az)*Math.cos(me),Math.sin(me),Math.cos(az)*Math.cos(me)),V=new THREE.Vector3(-Math.sin(az+Math.PI/2),0,Math.cos(az+Math.PI/2));
+  var m=new THREE.SpriteMaterial({map:cl2Dot(),color:0xfff6e0,fog:false,depthWrite:false});m.blending=THREE.AdditiveBlending;m.transparent=false;
+  var s=new THREE.Sprite(m);s.scale.setScalar(9);s.renderOrder=-1.7;scene.add(s);
+  CL2.sat={s:s,U:U,V:V,ph:-1.25,dur:70+r()*50,t:0};}
+function cl2SatDir(S){var ph=S.ph;return S.U.clone().multiplyScalar(Math.cos(ph)).add(S.V.clone().multiplyScalar(Math.sin(ph)));}
+/* ---------- ogni fotogramma ---------- */
+function cl2Tick(dt){
+  if(world!=='net'){if(CL2.bp){cl2Drop(CL2.bp.g);CL2.bp=null;}if(CL2.mg){cl2Drop(CL2.mg.g);CL2.mg=null;}if(CL2.sat){scene.remove(CL2.sat.s);CL2.sat.s.material.dispose();CL2.sat=null;}return;}
+  var day=cl2Day(),night=(LGT.dark||0)>.6;
+  /* biplano: ogni 2-5 minuti di giorno, più spesso intorno a Ferentino */
+  if(!CL2.bp){CL2.bpT-=dt;if(CL2.bpT<=0){var fe=null;(NET.towns||[]).forEach(function(q){if(q.n==='Ferentino'&&q.c>=1)fe=q;});var nearF=fe&&Math.hypot(fe.x-car.x,fe.z-car.z)<fe.r+2500;
+      CL2.bpT=nearF?60+Math.random()*60:120+Math.random()*180;if(day&&cl2Free())cl2BpSpawn();}}
+  else{var B=CL2.bp;B.t+=dt;B.x+=B.vx*dt;B.z+=B.vz*dt;var bob=Math.sin(B.t*.7)*1.2;
+    B.g.position.set(B.x-OX,B.y+bob,B.z-OZ);B.g.rotation.z=Math.sin(B.t*.5)*.06;B.g.userData.bl.rotation.z+=dt*60;cl2Wave(B.g.userData.B,B.t,.55,false);
+    if(B.t>B.life||Math.hypot(B.x-car.x,B.z-car.z)>3000){cl2Drop(B.g);CL2.bp=null;}}
+  /* mongolfiere: una coppia alla volta, di giorno */
+  if(!CL2.mg){CL2.mgT-=dt;if(CL2.mgT<=0){CL2.mgT=150+Math.random()*240;if(day&&cl2Free())cl2MgSpawn();}}
+  else{var M=CL2.mg;M.t+=dt;M.x+=M.vx*dt;M.z+=M.vz*dt;var by=Math.sin(M.t*.25)*2;
+    M.g.position.set(M.x-OX,M.y+by,M.z-OZ);M.A.position.y=Math.sin(M.t*.4)*.5;M.B.position.y=Math.sin(M.t*.4+1.3)*.5;cl2Wave(M.BN,M.t*.35,.35,true);
+    [M.A,M.B].forEach(function(b,i){var f=b.userData.fl;f.visible=((M.t+i*3.1)%9)<1.1;if(f.visible)f.scale.y=.8+Math.random()*.5;});
+    if(Math.hypot(M.x-car.x,M.z-car.z)>3200||M.t>600||(!day&&M.t>20&&Math.hypot(M.x-car.x,M.z-car.z)>1500)){cl2Drop(M.g);CL2.mg=null;CL2.mgT=Math.max(CL2.mgT,90);}}
+  /* satellite: di notte, ogni 1-3 minuti, attraversa il cielo in silenzio */
+  if(!CL2.sat){CL2.satT-=dt;if(CL2.satT<=0){CL2.satT=60+Math.random()*120;if(night&&!WX.rain&&(WX.cloud||0)<70)cl2SatSpawn();}}
+  else{var S=CL2.sat;S.t+=dt;S.ph=-1.25+2.5*S.t/S.dur;var d=cl2SatDir(S);
+    S.s.position.copy(camera.position).addScaledVector(d,900);
+    var e=Math.min(1,(1.25-Math.abs(S.ph))/.25);S.s.material.opacity=e;S.s.material.color.setScalar(Math.max(0,e));
+    if(S.t>=S.dur||!night){scene.remove(S.s);S.s.material.dispose();CL2.sat=null;}}
+}
+var cl2Tr0=trSync;trSync=function(dt){cl2Tr0(dt);try{cl2Tick(dt);}catch(e){if(!CL2.err){CL2.err=1;console.error(e);}}};
+/* ---------- tocco sul satellite: dov'è adesso la Stazione Spaziale Internazionale ---------- */
+(function(){
+  var el=$('view'),dn=null;
+  el.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY,t:performance.now()};},true);
+  el.addEventListener('pointerup',function(e){
+    if(!dn||!CL2.sat)return;var mv=Math.hypot(e.clientX-dn.x,e.clientY-dn.y),dt=performance.now()-dn.t;dn=null;if(mv>12||dt>500)return;
+    var R=renderer.domElement.getBoundingClientRect(),v=CL2.sat.s.position.clone().project(camera);if(v.z>1)return;
+    var sx=R.left+(v.x+1)/2*R.width,sy=R.top+(1-v.y)/2*R.height;if(Math.hypot(sx-e.clientX,sy-e.clientY)>48)return;
+    e.stopPropagation();cl2Iss();},true);
+})();
+function cl2Ocean(la,lo){if(la>66)return'il Mar Glaciale Artico';if(la<-60)return'l’Oceano Antartico';
+  if(lo>=-70&&lo<=20&&la>-60)return'l’Oceano Atlantico';if(lo>20&&lo<=120&&la<30)return'l’Oceano Indiano';return'l’Oceano Pacifico';}
+function cl2Iss(){
+  var box=$('issBox');if(!box){box=document.createElement('div');box.id='issBox';box.hidden=true;$('game').appendChild(box);
+    var st=document.createElement('style');st.textContent='#issBox{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(3,6,14,.62)}#issBox[hidden]{display:none}'+
+    '#issBox .box{max-width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:#0d1626;color:#e8eefb;border:1px solid #33507f;border-radius:14px;padding:18px;font:15px/1.5 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}'+
+    '#issBox h2{margin:0 0 8px;font:700 20px/1.3 system-ui,sans-serif}#issBox .big{font:700 18px/1.4 system-ui,sans-serif;color:#ffd54a;margin:10px 0}#issBox dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 12px}#issBox dt{color:#9fb3d6}#issBox dd{margin:0;font-weight:600}'+
+    '#issBox .note{font-size:13px;color:#9fb3d6}#issBox .go{margin-top:12px;font:700 15px system-ui,sans-serif;border-radius:999px;padding:9px 18px;border:0;background:#2f6fd6;color:#fff;cursor:pointer}';document.head.appendChild(st);}
+  box.innerHTML='<div class="box"><h2>🛰️ Hai visto un satellite!</h2><p>Un puntino che attraversa il cielo lento e senza lampeggiare: è un satellite illuminato dal Sole, anche se qui è già notte.</p><p class="big">Dov’è adesso la Stazione Spaziale Internazionale?</p><div class="res">Mi collego…</div><p class="note">La ISS gira intorno alla Terra a circa 400 km d’altezza: un giro ogni 92 minuti, 16 albe e 16 tramonti al giorno per gli astronauti a bordo.</p><button type="button" class="go">Torna al gioco</button></div>';
+  var res=box.querySelector('.res'),wasP=paused;paused=true;box.hidden=false;
+  box.querySelector('.go').addEventListener('click',function(){box.hidden=true;paused=wasP;});
+  fetch('https://api.wheretheiss.at/v1/satellites/25544',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){
+    var la=+d.latitude,lo=+d.longitude,h=+d.altitude,v=+d.velocity,Re=6371,R=Math.PI/180;
+    var p1=41.69*R,l1=13.25*R,p2=la*R,l2=lo*R,c=Math.sin(p1)*Math.sin(p2)+Math.cos(p1)*Math.cos(p2)*Math.cos(l2-l1),th=Math.acos(Math.max(-1,Math.min(1,c))),km=th*Re;
+    var el=Math.atan2(Math.cos(th)-Re/(Re+h),Math.sin(th))/R;
+    function fmt(n){return Math.round(n).toLocaleString('it-IT');}
+    function show(where){
+      res.innerHTML='';var dl=document.createElement('dl');
+      [['Sopra',where],['Latitudine',Math.abs(la).toFixed(2)+'° '+(la>=0?'N':'S')],['Longitudine',Math.abs(lo).toFixed(2)+'° '+(lo>=0?'E':'O')],['Altezza',fmt(h)+' km'],['Velocità',fmt(v)+' km/h'],['Distanza da Ferentino',fmt(km)+' km'],
+       ['Lassù è',d.visibility==='daylight'?'giorno ☀️':'notte 🌙']].forEach(function(q){var a=document.createElement('dt'),b=document.createElement('dd');a.textContent=q[0];b.textContent=q[1];dl.appendChild(a);dl.appendChild(b);});
+      res.appendChild(dl);var p=document.createElement('p');p.className='big';
+      p.textContent=el>10?'In questo momento è sopra l’orizzonte della Ciociaria: se il cielo è sereno, guarda su!':el>0?'In questo momento è appena sopra l’orizzonte, da qui: bassissima.':'Da qui adesso non si vede: è sotto l’orizzonte.';res.appendChild(p);}
+    fetch('https://api.wheretheiss.at/v1/coordinates/'+la.toFixed(3)+','+lo.toFixed(3)).then(function(r){return r.ok?r.json():{};}).then(function(g){
+      var cc=g&&g.country_code,nm='';if(cc&&cc!=='??'){try{nm=new Intl.DisplayNames(['it'],{type:'region'}).of(cc.toUpperCase());}catch(e){nm=cc;}}
+      show(nm||cl2Ocean(la,lo));}).catch(function(){show(cl2Ocean(la,lo)+' (circa)');});
+  }).catch(function(){res.textContent='Non riesco a collegarmi al servizio che segue la ISS: riprova tra poco (serve la connessione a internet).';});
+}
+/* ===== FINE CIELO 2 ===== */
 /* ================= FERENTINO: Sant'Agata con l'ITE, San Francesco con il «Martino Filetico», il Testamento di Aulo Quintilio Prisco, le porte della città =================
    Modelli fatti su misura dalle foto. Ognuno si sposta e si ruota in modalità God (Q/E) come le altre costruzioni. */
 var FER={def:{
