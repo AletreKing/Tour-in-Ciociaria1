@@ -12414,6 +12414,246 @@ function cl2Iss(){
   }).catch(function(){res.textContent='Non riesco a collegarmi al servizio che segue la ISS: riprova tra poco (serve la connessione a internet).';});
 }
 /* ===== FINE CIELO 2 ===== */
+/* ================= ASTRONOMIA 3: la ISS vera con il reticolo, le costellazioni, i fenomeni del giorno,
+   la Via Lattea e l'inquinamento luminoso, l'oculare del telescopio di Ceccano ================= */
+var A3={t:0,lp:0,ev:[],evT:0,said:{}};
+function a3Now(){return new Date();}
+function a3Sun(d){   /* il Sole: ascensione retta, declinazione, longitudine eclittica (formula breve dell'Almanacco) */
+  var D=astJD(d)-2451545,R=AST.R,g=(357.529+.98560028*D)*R,q=280.459+.98564736*D,L=q+1.915*Math.sin(g)+.02*Math.sin(2*g),e=(23.439-.00000036*D)*R;
+  var ra=Math.atan2(Math.cos(e)*Math.sin(L*R),Math.cos(L*R))/R,dec=Math.asin(Math.sin(e)*Math.sin(L*R))/R;return{ra:(ra+360)%360,dec:dec,lon:((L%360)+360)%360};}
+function a3Sep(r1,d1,r2,d2){var R=AST.R,c=Math.sin(d1*R)*Math.sin(d2*R)+Math.cos(d1*R)*Math.cos(d2*R)*Math.cos((r1-r2)*R);return Math.acos(Math.max(-1,Math.min(1,c)))/R;}
+function a3HorSep(a,b){var c=Math.sin(a.alt)*Math.sin(b.alt)+Math.cos(a.alt)*Math.cos(b.alt)*Math.cos(a.az-b.az);return Math.acos(Math.max(-1,Math.min(1,c)))/AST.R;}
+function a3Card(az){return['nord','nord-est','est','sud-est','sud','sud-ovest','ovest','nord-ovest'][Math.round(((az/AST.R)%360+360)%360/45)%8];}
+function a3Here(){var x=(typeof car!=='undefined'?car.x:0),z=(typeof car!=='undefined'?car.z:0);return{lat:41.62+z/110574,lon:13.5-x/(Math.cos(41.62*Math.PI/180)*111320)};}
+/* ============ 1. LA STAZIONE SPAZIALE VERA ============ */
+var ISS={tr:[],next:0,busy:false,pass:null,said:{},spr:null,ret:null,fail:0};
+function issLook(la,lo,alt){   /* dal punto in cui si trova il giocatore: direzione nel cielo (x ovest, y su, z nord) e altezza */
+  var R=AST.R,h=a3Here(),Re=6371,p1=h.lat*R,l1=h.lon*R,p2=la*R,l2=lo*R,r2=Re+alt;
+  var ox=Re*Math.cos(p1)*Math.cos(l1),oy=Re*Math.cos(p1)*Math.sin(l1),oz=Re*Math.sin(p1),sx=r2*Math.cos(p2)*Math.cos(l2),sy=r2*Math.cos(p2)*Math.sin(l2),sz=r2*Math.sin(p2);
+  var dx=sx-ox,dy=sy-oy,dz=sz-oz,E=-Math.sin(l1)*dx+Math.cos(l1)*dy,N=-Math.sin(p1)*Math.cos(l1)*dx-Math.sin(p1)*Math.sin(l1)*dy+Math.cos(p1)*dz,U=Math.cos(p1)*Math.cos(l1)*dx+Math.cos(p1)*Math.sin(l1)*dy+Math.sin(p1)*dz;
+  var rg=Math.hypot(E,N,U);return{v:[-E/rg,U/rg,N/rg],el:Math.asin(U/rg)/R,az:Math.atan2(E,N),km:rg};}
+function issFetch(ts,cb){
+  ISS.busy=true;fetch('https://api.wheretheiss.at/v1/satellites/25544/positions?units=kilometers&timestamps='+ts.join(','),{cache:'no-store'})
+    .then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(a){ISS.busy=false;ISS.fail=0;cb(a.map(function(p){var L=issLook(+p.latitude,+p.longitude,+p.altitude);
+      return{t:+p.timestamp,la:+p.latitude,lo:+p.longitude,alt:+p.altitude,vel:+p.velocity,lit:p.visibility!=='eclipsed',L:L};}));})
+    .catch(function(){ISS.busy=false;ISS.fail++;});}
+function issPlan(){   /* ogni 90 s, di sera e di notte: dove sarà nei prossimi 10 minuti; durante un passaggio, ogni 20 s */
+  var now=Math.floor(Date.now()/1000),dk=(LGT.dark||0);if(ISS.busy||now<ISS.next)return;
+  if(dk<.3||document.hidden){ISS.next=now+60;return;}
+  var fine=ISS.pass&&ISS.pass.end>now-30,st=fine?20:60,t0=fine?now-20:now,ts=[];for(var i=0;i<10;i++)ts.push(t0+i*st);
+  ISS.next=now+(fine?150:90)+(ISS.fail?Math.min(600,ISS.fail*60):0);
+  issFetch(ts,function(P){
+    var keep=ISS.tr.filter(function(p){return p.t<ts[0]-120||p.t>ts[ts.length-1];});ISS.tr=keep.concat(P).sort(function(a,b){return a.t-b.t;}).filter(function(p){return p.t>now-300;});
+    var vis=ISS.tr.filter(function(p){return p.L.el>8&&p.lit;});
+    if(vis.length){var s=vis[0].t,e=vis[vis.length-1].t;if(!ISS.pass||s>ISS.pass.end+300)ISS.pass={start:s,end:e,az:vis[0].L.az,max:0};else{ISS.pass.end=Math.max(ISS.pass.end,e);}
+      vis.forEach(function(p){ISS.pass.max=Math.max(ISS.pass.max,p.L.el);});
+      if(!fine)ISS.next=Math.min(ISS.next,now+5);}   /* subito i dati fini */
+    else if(ISS.pass&&ISS.pass.end<now)ISS.pass=null;});}
+function issAt(t){   /* posizione interpolata tra due campioni */
+  var T=ISS.tr;for(var i=0;i+1<T.length;i++){var a=T[i],b=T[i+1];if(t>=a.t&&t<=b.t&&b.t-a.t<=70){var f=(t-a.t)/(b.t-a.t),v=[0,1,2].map(function(k){return a.L.v[k]+(b.L.v[k]-a.L.v[k])*f;}),l=Math.hypot(v[0],v[1],v[2]);
+    return{v:[v[0]/l,v[1]/l,v[2]/l],el:Math.asin(v[1]/l)/AST.R,lit:f<.5?a.lit:b.lit,alt:a.alt+(b.alt-a.alt)*f,vel:a.vel,km:a.L.km+(b.L.km-a.L.km)*f};}}return null;}
+function issUI(){if(ISS.ret)return;
+  var r=document.createElement('div');r.id='issRet';r.innerHTML='<i></i><i></i><i></i><i></i><b>ISS</b><small></small>';r.hidden=true;$('game').appendChild(r);ISS.ret=r;
+  r.addEventListener('pointerdown',function(e){e.stopPropagation();});r.addEventListener('click',function(){if(typeof cl2Iss==='function')cl2Iss();});
+  var st=document.createElement('style');st.textContent='#issRet{position:absolute;z-index:7;width:46px;height:46px;transform:translate(-50%,-50%);cursor:pointer}#issRet[hidden]{display:none}'+
+    '#issRet i{position:absolute;width:12px;height:12px;border:2px solid #5cf2ff;filter:drop-shadow(0 0 3px rgba(92,242,255,.8))}#issRet i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}#issRet i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}'+
+    '#issRet i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}#issRet i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}'+
+    '#issRet b{position:absolute;left:52px;top:2px;font:800 13px/1 system-ui,sans-serif;color:#5cf2ff;text-shadow:0 1px 3px #000;white-space:nowrap}#issRet small{position:absolute;left:52px;top:18px;font:600 11px/1.2 system-ui,sans-serif;color:#cfefff;text-shadow:0 1px 3px #000;white-space:nowrap}'+
+    '#issRet.edge b,#issRet.edge small{display:none}';document.head.appendChild(st);}
+function issTick(dt){
+  issPlan();var now=Date.now()/1000,P=ISS.pass;
+  /* l'avviso qualche minuto prima */
+  if(P&&!ISS.said[P.start]&&P.start-now<420&&P.start-now>-60&&state==='drive'){ISS.said[P.start]=1;var m=Math.max(0,Math.round((P.start-now)/60));
+    try{say('🛰️ '+(m>0?'Tra '+m+' minut'+(m===1?'o':'i'):'Adesso')+' passa la Stazione Spaziale Internazionale: guarda verso '+a3Card(P.az)+'! (alta fino a '+Math.round(P.max)+'°)','good',6000);}catch(e){}}
+  var q=P&&now>=P.start-30&&now<=P.end+30?issAt(now):null,show=q&&q.el>0&&q.lit&&(LGT.dark||0)>.3&&world==='net';
+  if(!ISS.spr){var m2=new THREE.SpriteMaterial({map:cl2Dot(),color:0xffffff,fog:false,depthWrite:false});m2.blending=THREE.AdditiveBlending;m2.transparent=false;ISS.spr=new THREE.Sprite(m2);ISS.spr.renderOrder=-1.7;ISS.spr.scale.setScalar(13);scene.add(ISS.spr);}
+  ISS.spr.visible=!!show;issUI();
+  if(!show){ISS.ret.hidden=true;return;}
+  if(typeof CL2!=='undefined'&&CL2.sat){scene.remove(CL2.sat.s);CL2.sat=null;CL2.satT=600;}   /* quando passa quella vera, niente satelliti finti */
+  ISS.spr.position.set(camera.position.x+q.v[0]*900,camera.position.y+q.v[1]*900,camera.position.z+q.v[2]*900);
+  var v=ISS.spr.position.clone().project(camera),W=$('game').clientWidth,H=$('game').clientHeight;
+  if(v.z>1){ISS.ret.hidden=true;return;}
+  var x=(v.x+1)/2*W,y=(1-v.y)/2*H,edge=x<24||y<24||x>W-24||y>H-24;x=Math.max(24,Math.min(W-24,x));y=Math.max(24,Math.min(H-24,y));
+  ISS.ret.hidden=false;ISS.ret.style.left=x+'px';ISS.ret.style.top=y+'px';ISS.ret.classList.toggle('edge',edge);
+  ISS.ret.querySelector('small').textContent=Math.round(q.km).toLocaleString('it-IT')+' km da te · '+Math.round(q.el)+'° sull’orizzonte';}
+/* ============ 2. LE COSTELLAZIONI (in "Guarda il cielo") ============ */
+var CONST=[
+ ['Orsa Maggiore','Callisto, trasformata in orsa da Era gelosa, fu portata in cielo da Zeus. Le sette stelle del Grande Carro sono la parte più famosa.',[[165.93,61.75,165.46,56.38,178.46,53.69,183.86,57.03,165.93,61.75],[183.86,57.03,193.51,55.96,200.98,54.93,206.89,49.31]]],
+ ['Orsa Minore','Il figlio di Callisto, Arcade, messo in cielo accanto alla madre. In cima alla coda c’è la Stella Polare, che indica il nord.',[[37.95,89.26,263.05,86.59,251.49,82.04,236.01,77.79,222.68,74.16,230.18,71.83,244.38,75.76,236.01,77.79]]],
+ ['Cassiopea','La regina vanitosa che si vantò di essere più bella delle Nereidi: Poseidone la condannò a girare intorno al polo, a volte a testa in giù.',[[2.29,59.15,10.13,56.54,14.18,60.72,21.45,60.24,28.6,63.67]]],
+ ['Orione','Il grande cacciatore, ucciso dallo scorpione mandato da Gea: per questo Orione e lo Scorpione non sono mai in cielo insieme.',[[88.79,7.41,83.78,9.93,81.28,6.35],[88.79,7.41,85.19,-1.94,84.05,-1.2,83.0,-.3,81.28,6.35],[85.19,-1.94,86.94,-9.67],[83.0,-.3,78.63,-8.2]]],
+ ['Cigno','Zeus trasformato in cigno; è anche detto Croce del Nord e vola lungo la Via Lattea.',[[310.36,45.28,305.56,40.26,292.68,27.96],[296.24,45.13,305.56,40.26,311.55,33.97]]],
+ ['Lira','La lira di Orfeo, che con la sua musica commuoveva perfino gli dei degli inferi. Vega è la sua stella più luminosa.',[[279.23,38.78,281.08,39.67],[279.23,38.78,281.19,37.61,282.52,33.36,284.74,32.69,283.6,36.9,281.19,37.61]]],
+ ['Aquila','L’aquila di Zeus, che portava i suoi fulmini. Altair, Vega e Deneb formano il Triangolo estivo.',[[286.35,13.86,296.56,10.61,297.7,8.87,298.83,6.41,302.83,-.82],[297.7,8.87,291.37,3.11,286.56,-4.88]]],
+ ['Leone','Il leone di Nemea, sconfitto da Eracle nella prima delle dodici fatiche. La testa disegna un punto interrogativo al contrario.',[[152.09,11.97,151.83,16.76,154.99,19.84,154.17,23.42,148.19,26.01,146.46,23.77],[154.99,19.84,168.53,20.52,177.26,14.57,168.56,15.43,152.09,11.97],[168.53,20.52,168.56,15.43]]],
+ ['Scorpione','Lo scorpione che punse Orione. Antares, rossa, è il suo cuore: il nome vuol dire “rivale di Marte”.',[[241.36,-19.81,240.08,-22.62,239.71,-26.11],[240.08,-22.62,245.3,-25.59,247.35,-26.43,248.97,-28.22,252.54,-34.29,252.97,-38.05,253.65,-42.36,258.04,-43.24,264.33,-43.0,266.9,-40.13,265.62,-39.03,263.4,-37.1]]],
+ ['Gemelli','Castore e Polluce, i Dioscuri, inseparabili anche in cielo.',[[113.65,31.89,100.98,25.13,95.74,22.51],[116.33,28.03,110.03,21.98,106.03,20.57,99.43,16.4],[113.65,31.89,116.33,28.03]]],
+ ['Toro','Zeus trasformato in toro bianco per rapire Europa. Aldebaran è l’occhio rosso; poco più in là brillano le Pleiadi.',[[84.41,21.14,68.98,16.51,64.95,15.63,65.73,17.54,67.15,19.18,81.57,28.61]]],
+ ['Pegaso','Il cavallo alato nato da Medusa. Il suo grande quadrato è il riferimento del cielo d’autunno.',[[346.19,15.21,345.94,28.08,2.1,29.09,3.31,15.18,346.19,15.21],[346.19,15.21,340.75,10.83,326.05,9.88]]],
+ ['Andromeda','La principessa incatenata allo scoglio e salvata da Perseo. Vicino c’è la galassia di Andromeda, la più lontana cosa visibile a occhio nudo.',[[2.1,29.09,9.83,30.86,17.43,35.62,30.97,42.33]]],
+ ['Perseo','L’eroe che uccise Medusa: Algol, la stella che “ammicca”, è il suo occhio. Ad agosto da qui arrivano le stelle cadenti delle Perseidi.',[[42.67,55.9,46.2,53.51,51.08,49.86,55.73,47.79,59.46,40.01],[51.08,49.86,47.04,40.96]]],
+ ['Boote','Il bovaro che guida i buoi intorno al polo, inseguendo le Orse. Arturo è la stella più luminosa del cielo di primavera.',[[213.92,19.18,221.25,27.07,228.88,33.31,225.49,40.39,218.02,38.31,217.96,30.37,213.92,19.18],[213.92,19.18,208.67,18.4]]],
+ ['Auriga','Il cocchiere, che tiene in braccio una capretta: è Capella, “la capretta”.',[[79.17,46.0,89.88,44.95,89.93,37.21,81.57,28.61,74.25,33.17,79.17,46.0]]],
+ ['Cane Maggiore','Il cane di Orione. Sirio, la stella più luminosa di tutto il cielo notturno, è sul suo muso.',[[95.67,-17.96,101.29,-16.72,107.1,-26.39,111.02,-29.3],[107.1,-26.39,104.66,-28.97,95.08,-30.06]]],
+ ['Sagittario','Il centauro arciere: le sue stelle disegnano una teiera, e dal beccuccio sembra uscire il vapore della Via Lattea, verso il centro della Galassia.',[[271.45,-30.42,276.04,-34.38,285.65,-29.88,281.41,-26.99,276.99,-25.42,275.25,-29.83,271.45,-30.42],[275.25,-29.83,276.04,-34.38],[281.41,-26.99,283.82,-26.3,286.74,-27.67,285.65,-29.88]]]];
+var CON={g:null,snap:false,lab:[]};
+function conSnap(){   /* ogni punto si aggancia alla stella vera più vicina del catalogo */
+  if(CON.snap)return;CON.snap=true;var S=SKYD.s;
+  CONST.forEach(function(C){C[2]=C[2].map(function(L){var o=[];for(var i=0;i<L.length;i+=2){var r=L[i],d=L[i+1],b=null,bd=1.2;
+    for(var k=0;k<S.length;k++){var dd=Math.abs(S[k][1]/100-d);if(dd>bd)continue;var s=a3Sep(r,d,S[k][0]/100,S[k][1]/100);if(s<bd){bd=s;b=k;}}
+    if(b!=null){r=S[b][0]/100;d=S[b][1]/100;}o.push(r,d);}return o;});});}
+function conBuild(){
+  conSnap();var n=0;CONST.forEach(function(C){C[2].forEach(function(L){n+=(L.length/2-1)*2;});});
+  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+  var lm=new THREE.LineBasicMaterial({color:0x7fa8e8,opacity:.5,fog:false,depthWrite:false});lm.blending=THREE.CustomBlending;lm.blendSrc=THREE.SrcAlphaFactor;lm.blendDst=THREE.OneMinusSrcAlphaFactor;lm.transparent=false;CON.g=new THREE.LineSegments(g,lm);CON.g.renderOrder=-1.7;CON.g.frustumCulled=false;CON.g.visible=false;stars.add(CON.g);}
+function conUpdate(){
+  if(!CON.g)conBuild();var d=a3Now(),lst=astLST(d),P=CON.g.geometry.attributes.position.array,j=0;
+  CONST.forEach(function(C){var sx=0,sy=0,sz=0,m=0;C[2].forEach(function(L){for(var i=0;i+2<L.length;i+=2){
+      var a=astVec(astHor(L[i],L[i+1],lst),1032),b=astVec(astHor(L[i+2],L[i+3],lst),1032);P[j++]=a[0];P[j++]=a[1];P[j++]=a[2];P[j++]=b[0];P[j++]=b[1];P[j++]=b[2];sx+=a[0]+b[0];sy+=a[1]+b[1];sz+=a[2]+b[2];m+=2;}});
+    var l=Math.hypot(sx,sy,sz)||1;C.c=[sx/l*1032,sy/l*1032,sz/l*1032];C.up=sy/l>.05;});
+  CON.g.geometry.attributes.position.needsUpdate=true;}
+/* nomi delle costellazioni tra le etichette del cielo */
+if(typeof skyvLabels==='function'){var conLab0=skyvLabels;skyvLabels=function(){conLab0();try{
+  var dk=LGT.dark||0;if(dk<.45||!SKYV.items)return;conUpdate();
+  CONST.forEach(function(C){if(!C.up)return;var e=document.createElement('span');e.className='co';e.textContent=C[0];SKYV.lab.appendChild(e);SKYV.items.push({n:C[0],c:'co',v:C.c,el:e,C:C});});}catch(e){}};}
+(function(){var st=document.createElement('style');st.textContent='#skyvLab span.co{color:#8fb6f2;font:italic 700 13px/1 Georgia,serif;letter-spacing:.04em;text-transform:uppercase;opacity:.9}'+
+  '#conBox{position:absolute;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));z-index:12;max-width:min(440px,calc(100% - 32px));background:rgba(11,17,27,.9);color:#e6eefb;border:1px solid #3a5a8f;border-radius:12px;padding:10px 14px;font:14px/1.45 system-ui,sans-serif}#conBox[hidden]{display:none}#conBox b{display:block;font:700 16px Georgia,serif;color:#b8d2ff;margin-bottom:2px}'+
+  '#skyvPh{display:block;font-size:12px;color:#ffd86b;margin-top:2px}';document.head.appendChild(st);})();
+function conInfo(C){var b=$('conBox');if(!b){b=document.createElement('div');b.id='conBox';b.hidden=true;$('game').appendChild(b);b.addEventListener('pointerdown',function(e){e.stopPropagation();});b.addEventListener('click',function(){b.hidden=true;});}
+  b.innerHTML='';var t=document.createElement('b');t.textContent=C[0];var p=document.createElement('span');p.textContent=C[1];b.appendChild(t);b.appendChild(p);b.hidden=false;clearTimeout(CON.to);CON.to=setTimeout(function(){b.hidden=true;},12000);}
+(function(){var V=$('view'),dn=null;
+  V.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY,t:performance.now()};},true);
+  V.addEventListener('pointerup',function(e){if(!dn||typeof SKYV==='undefined'||!SKYV.on||!SKYV.items)return;var mv=Math.hypot(e.clientX-dn.x,e.clientY-dn.y),dt=performance.now()-dn.t;dn=null;if(mv>8||dt>500)return;
+    var R=$('game').getBoundingClientRect(),x=e.clientX-R.left,y=e.clientY-R.top,best=null,bd=90;
+    /* il tocco più vicino a una linea della costellazione o al suo nome */
+    var v=new THREE.Vector3(),W=R.width,H=R.height;
+    CONST.forEach(function(C){if(!C.up)return;var lst=astLST(a3Now());C[2].forEach(function(L){for(var i=0;i<L.length;i+=2){var a=astVec(astHor(L[i],L[i+1],lst),1032);v.set(camera.position.x+a[0],camera.position.y+a[1],camera.position.z+a[2]).project(camera);if(v.z>1)continue;
+      var d=Math.hypot((v.x+1)/2*W-x,(1-v.y)/2*H-y);if(d<bd){bd=d;best=C;}}});});
+    if(best)conInfo(best);},true);})();
+/* ============ 3. I FENOMENI DEL GIORNO (calcolati, non scritti a mano) ============ */
+function a3Events(){
+  var d0=a3Now(),out=[],R=AST.R,t0=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate(),12,0,0).getTime();   /* da mezzogiorno di oggi a mezzogiorno di domani */
+  var ecl=null,sol=null,full=null;
+  for(var k=0;k<=144;k++){var d=new Date(t0+k*600000),m=astMoon(d),s=a3Sun(d),pm=Math.asin(1/m.r)/R,rm=.2725*pm,um=1.02*(.998*pm-.266+.0024),pe=1.02*(.998*pm+.266+.0024);
+    var sep=a3Sep(m.ra,m.dec,(s.ra+180)%360,-s.dec),mh=astMoonHor(d);
+    var ty=sep<um-rm?'totale':sep<um+rm?'parziale':sep<pe+rm?'di penombra':null,RK={'di penombra':1,'parziale':2,'totale':3};
+    if(ty){if(!ecl||RK[ty]>RK[ecl.ty])ecl={ty:ty,d:d,vis:!!(ecl&&ecl.vis)};if(mh.alt>0)ecl.vis=true;}
+    var sh=sunAzEl(d),sa={alt:sh.el*R,az:sh.az+Math.PI},ma={alt:mh.alt,az:mh.az};var ss=a3HorSep(sa,ma);   /* eclissi di sole vista da qui */
+    if(sh.el>0&&ss<.266+rm*1.02){var cov=Math.max(0,Math.min(1,(.266+rm-ss)/(2*.266)));if(!sol||cov>sol.cov)sol={d:d,cov:cov};}
+    if(mh.phase>.985&&(!full||mh.phase>full.ph))full={d:d,ph:mh.phase,km:m.r*6378.14};}
+  function hh(d){return d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});}
+  if(ecl)out.push({k:'ecl',ic:'🌘',t:'Eclissi di Luna '+ecl.ty+(ecl.vis?' stanotte, visibile da qui':' oggi (da qui la Luna è sotto l’orizzonte)')+' · verso le '+hh(ecl.d)});
+  if(sol)out.push({k:'sol',ic:'🌒',t:'Eclissi di Sole visibile da qui: la Luna copre circa il '+Math.round(sol.cov*100)+'% del Sole verso le '+hh(sol.d)+'. Mai guardarlo senza filtri adatti!'});
+  if(full)out.push({k:full.km<361500?'super':'full',ic:'🌕',t:full.km<361500?'Superluna: la Luna piena è vicinissima alla Terra ('+Math.round(full.km).toLocaleString('it-IT')+' km), più grande e luminosa del solito':'Luna piena'});
+  /* congiunzioni: stasera alle 20 e domattina alle 6 */
+  [20,30].forEach(function(H){var d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate(),H,0,0),lst=astLST(d),sun=sunAzEl(d);if(sun.el>-6)return;
+    var O=[['la Luna',astMoon(d)]].concat([['Venere','ven'],['Marte','mar'],['Giove','jup'],['Saturno','sat']].map(function(p){return[p[0],astPlanet(SKYD.p[p[1]],SKYD.p.ter,d)];}));
+    for(var i=0;i<O.length;i++)for(var j=i+1;j<O.length;j++){var a=O[i][1],b=O[j][1],s=a3Sep(a.ra,a.dec,b.ra,b.dec),lim=i===0?4:2.5;
+      if(s<lim&&astHor(a.ra,a.dec,lst).alt>.08&&astHor(b.ra,b.dec,lst).alt>.08){var key='cg'+O[i][0]+O[j][0];if(!out.some(function(o){return o.k===key;}))
+        out.push({k:key,ic:'✨',t:'Congiunzione: '+O[i][0]+' e '+O[j][0]+' vicinissimi in cielo ('+s.toFixed(1).replace('.',',')+'°) '+(H===20?'stasera':'domattina prima dell’alba')+', guardando verso '+a3Card(astHor(a.ra,a.dec,lst).az)});}}});
+  if(typeof meteorShower==='function'){var sh=meteorShower();if(sh)out.push({k:'met',ic:'🌠',t:'Stanotte stelle cadenti: '+sh});}
+  return out;}
+function a3EvTick(dt){
+  A3.evT-=dt;if(A3.evT>0)return;A3.evT=600;try{A3.ev=a3Events();}catch(e){A3.ev=[];}
+  var dk=LGT.dark||0;if(state!=='drive')return;
+  A3.ev.forEach(function(e,i){var key=e.k+new Date().toDateString();if(A3.said[key]||e.k==='full'||e.k==='met')return;
+    if((e.k==='ecl'||e.k.indexOf('cg')===0)&&dk<.3){A3.evT=Math.min(A3.evT,120);return;}A3.said[key]=1;setTimeout(function(){try{say(e.ic+' '+e.t,'good',6500);}catch(x){}},4000+i*7000);});}
+/* in "Guarda il cielo": i fenomeni di oggi sotto la barra */
+if(typeof skyvStart==='function'){var a3Sv0=skyvStart;skyvStart=function(){a3Sv0();try{var inf=$('skyvInfo');if(!inf||!SKYV.on)return;var L=A3.ev;
+  var lp=A3.lp>.75?' · Qui le luci del paese nascondono molte stelle: allontanati per vedere la Via Lattea':A3.lp<.25&&(LGT.dark||0)>.6?' · Cielo buio: guarda la Via Lattea!':'';
+  var tx=L.map(function(e){return e.ic+' '+e.t;});if(lp)tx.push(lp.replace(/^ · /,''));if(tx.length){var s=document.createElement('span');s.id='skyvPh';s.textContent=tx.join(' · ');inf.appendChild(s);}}catch(e){}};}
+/* ============ 4. VIA LATTEA E INQUINAMENTO LUMINOSO ============ */
+var MW={g:null,eq:null,base:null,t:0};
+function mwBuild(){
+  var N=7000,R=AST.R,eq=new Float32Array(N*2),base=new Float32Array(N*3),rnd=function(){return Math.random();};
+  function gauss(){return Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(2*Math.PI*rnd());}
+  var aP=192.85948*R,dP=27.12825*R,lN=122.93192*R;
+  for(var i=0;i<N;i++){var l=rnd()*360,lc=((l+180)%360)-180,core=Math.exp(-Math.pow(lc/55,2)),b=gauss()*(3.5+5*core)+(Math.abs(lc)<30&&rnd()<.25?(rnd()-.5)*4:0);
+    if(lc>10&&lc<60&&Math.abs(b)<1.8&&rnd()<.6){b+=(b>0?2.2:-2.2);}   /* la fenditura scura del Cigno-Aquila */
+    var lr=l*R,br=b*R,sd=Math.sin(dP)*Math.sin(br)+Math.cos(dP)*Math.cos(br)*Math.cos(lN-lr),de=Math.asin(sd);
+    var y=Math.cos(br)*Math.sin(lN-lr),x=Math.cos(dP)*Math.sin(br)-Math.sin(dP)*Math.cos(br)*Math.cos(lN-lr),ra=(Math.atan2(y,x)+aP)/R;
+    eq[i*2]=(ra+360)%360;eq[i*2+1]=de/R;var f=(.18+.5*core)*(.5+rnd()*.7)*Math.exp(-Math.abs(b)/12);base[i*3]=f*.92;base[i*3+1]=f*.95;base[i*3+2]=f;}
+  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(N*3),3));
+  var m=new THREE.PointsMaterial({size:3,sizeAttenuation:false,vertexColors:true,fog:false,depthWrite:false});m.blending=THREE.AdditiveBlending;m.transparent=false;
+  MW.g=new THREE.Points(g,m);MW.g.frustumCulled=false;MW.g.renderOrder=-1.75;stars.add(MW.g);MW.eq=eq;MW.base=base;}
+function a3LightPol(){   /* quanto le luci dei paesi vicini schiariscono il cielo (0 buio vero, 1 e oltre: città) */
+  if(!NET||!NET.towns)return .5;var x=car.x,z=car.z,lp=0;
+  NET.towns.forEach(function(t){var d=Math.hypot(t.x-x,t.z-z),sz=[.25,.5,.9,1.4][Math.min(3,t.c||0)]||.25,rr=(t.r||400);
+    if(d>15000)return;var f=d<rr?1:Math.exp(-(d-rr)/(1200+rr*1.5));lp+=sz*f;});
+  return Math.min(1.6,lp);}
+function mwTick(dt){
+  if(typeof stars==='undefined'||!SKY.ok)return;
+  MW.t-=dt;if(MW.t>0)return;MW.t=3;
+  if(!MW.g)mwBuild();A3.lp=a3LightPol();
+  var d=a3Now(),lst=astLST(d),dk=LGT.dark||0,mh=SKY.mh||astMoonHor(d),moon=mh.alt>0?mh.phase*Math.min(1,mh.alt*3):0;
+  var vis=Math.max(0,Math.min(1,(1-A3.lp*1.15)*(1-moon*.85)))*Math.max(0,(dk-.7)/.3);
+  MW.g.visible=vis>.02&&stars.visible;
+  if(MW.g.visible){var P=MW.g.geometry.attributes.position.array,C=MW.g.geometry.attributes.color.array,E=MW.eq,B=MW.base,N=E.length/2;
+    for(var i=0;i<N;i++){var h=astHor(E[i*2],E[i*2+1],lst),v=astVec(h,1045),up=h.alt>.02?Math.min(1,h.alt*4):0;P[i*3]=v[0];P[i*3+1]=v[1];P[i*3+2]=v[2];var f=vis*up;C[i*3]=B[i*3]*f;C[i*3+1]=B[i*3+1]*f;C[i*3+2]=B[i*3+2]*f;}
+    MW.g.geometry.attributes.position.needsUpdate=true;MW.g.geometry.attributes.color.needsUpdate=true;}
+  if(CON.g)CON.g.visible=!!(typeof SKYV!=='undefined'&&SKYV.on&&dk>.45);
+  if(CON.g&&CON.g.visible&&!(MW.ct>0)){conUpdate();MW.ct=4;}MW.ct=(MW.ct||0)-1;}
+/* le stelle deboli vanno attenuate dopo ogni ricalcolo del cielo */
+var a3SkyU0=skyUpdate;skyUpdate=function(){a3SkyU0();try{   /* stelle deboli: spariscono dove c'è luce (paese, Luna piena) */
+  var d=a3Now(),mh=SKY.mh||astMoonHor(d),moon=mh.alt>0?mh.phase*Math.min(1,mh.alt*3):0,lim=6.2-2.6*A3.lp-1.6*moon,S=SKYD.s,Cs=stars.geometry.attributes.color.array,BC=SKY.br.geometry.attributes.color.array;
+  for(var k=0;k<S.length;k++){var f=Math.max(0,Math.min(1,(lim-S[k][2]/10)/.9));if(f<1){Cs[k*3]*=f;Cs[k*3+1]*=f;Cs[k*3+2]*=f;if(k<SKY.nb){BC[k*3]*=f;BC[k*3+1]*=f;BC[k*3+2]*=f;}}}
+  stars.geometry.attributes.color.needsUpdate=true;SKY.br.geometry.attributes.color.needsUpdate=true;}catch(e){}};
+/* ============ 5. L'OCULARE DEL TELESCOPIO DI CECCANO ============ */
+function a3GeoEcl(id,d){var T=(astJD(d)-2451545)/36525,p=astHelio(SKYD.p[id],T),q=astHelio(SKYD.p.ter,T),x=p[0]-q[0],y=p[1]-q[1],z=p[2]-q[2];
+  return{lon:Math.atan2(y,x)/AST.R,lat:Math.atan2(z,Math.hypot(x,y))/AST.R,D:Math.hypot(x,y,z),r:Math.hypot(p[0],p[1],p[2]),R:Math.hypot(q[0],q[1],q[2])};}
+function a3Galilei(d){   /* posizioni dei satelliti medicei (metodo breve di Meeus), in raggi di Giove: x positivo verso ovest */
+  var R=AST.R,D=astJD(d)-2451545,V=172.74+.00111588*D,M=357.529+.9856003*D,N=20.02+.0830853*D+.329*Math.sin(V*R),J=66.115+.9025179*D-.329*Math.sin(V*R);
+  var A=1.915*Math.sin(M*R)+.02*Math.sin(2*M*R),B=5.555*Math.sin(N*R)+.168*Math.sin(2*N*R),K=J+A-B,Rr=1.00014-.01671*Math.cos(M*R)-.00014*Math.cos(2*M*R),r=5.20872-.25208*Math.cos(N*R)-.00611*Math.cos(2*N*R);
+  var De=Math.sqrt(r*r+Rr*Rr-2*r*Rr*Math.cos(K*R)),psi=Math.asin(Rr/De*Math.sin(K*R))/R,t=D-De/173;
+  var u1=163.8069+203.4058646*t+psi-B,u2=358.414+101.2916335*t+psi-B,u3=5.7176+50.234518*t+psi-B,u4=224.8092+21.48798*t+psi-B,G=331.18+50.310482*t,H=87.45+21.569231*t;
+  u1+=.473*Math.sin(2*(u1-u2)*R);u2+=1.065*Math.sin(2*(u2-u3)*R);u3+=.165*Math.sin(G*R);u4+=.843*Math.sin(H*R);
+  var r1=5.9057-.0244*Math.cos(2*(u1-u2)*R),r2=9.3966-.0882*Math.cos(2*(u2-u3)*R),r3=14.9883-.0216*Math.cos(G*R),r4=26.3627-.1939*Math.cos(H*R);
+  return[['Io',u1,r1],['Europa',u2,r2],['Ganimede',u3,r3],['Callisto',u4,r4]].map(function(q){return{n:q[0],x:q[2]*Math.sin(q[1]*R),front:Math.cos(q[1]*R)<0};});}
+function a3Phase(g){var c=(g.r*g.r+g.D*g.D-g.R*g.R)/(2*g.r*g.D);return(1+c)/2;}   /* frazione illuminata del pianeta */
+function eyeDraw(cv,what){
+  var c=cv.getContext('2d'),W=cv.width,H=cv.height,cx=W/2,cy=H/2,Rr=W/2-6,d=a3Now();c.clearRect(0,0,W,H);
+  c.save();c.beginPath();c.arc(cx,cy,Rr,0,Math.PI*2);c.clip();c.fillStyle='#03050a';c.fillRect(0,0,W,H);
+  var sd=what.length*7;for(var i=0;i<40;i++){sd=(sd*9301+49297)%233280;var sx=sd/233280*W;sd=(sd*9301+49297)%233280;var sy=sd/233280*H;c.fillStyle='rgba(255,255,255,'+(.2+((i*37)%10)/20)+')';c.fillRect(sx,sy,1.2,1.2);}
+  var txt='';
+  if(what==='jup'){var R0=W*.09;var g=c.createLinearGradient(0,cy-R0,0,cy+R0);[[0,'#d9c3a0'],[.28,'#efe3cc'],[.36,'#b98a5e'],[.44,'#f1e7d2'],[.56,'#f1e7d2'],[.64,'#a87a52'],[.72,'#ece0c8'],[1,'#c9b08c']].forEach(function(s){g.addColorStop(s[0],s[1]);});
+    c.fillStyle=g;c.beginPath();c.ellipse(cx,cy,R0,R0*.94,0,0,Math.PI*2);c.fill();c.fillStyle='rgba(190,90,60,.8)';c.beginPath();c.ellipse(cx+R0*.35,cy+R0*.3,R0*.16,R0*.09,0,0,Math.PI*2);c.fill();
+    var gm=a3Galilei(d);c.font='600 12px system-ui,sans-serif';c.textAlign='center';
+    gm.forEach(function(m){var ax=Math.abs(m.x),x=cx+(m.x<0?-1:1)*(ax<1?ax*R0:R0+(ax-1)*4.4);if(Math.abs(m.x)<1&&!m.front)return;if(x<6||x>W-6)return;m.sx=x;});gm.filter(function(m){return m.sx!=null;}).sort(function(a,b){return a.sx-b.sx;}).forEach(function(m,j){c.fillStyle='#fffbe8';c.beginPath();c.arc(m.sx,cy,3,0,Math.PI*2);c.fill();c.fillStyle='#9fb3d6';c.fillText(m.n,m.sx,cy+(j%2?22:-12));});
+    txt='Giove con i quattro satelliti scoperti da Galileo nel 1610: Io, Europa, Ganimede e Callisto. Sono nella posizione vera di adesso: ogni sera cambiano posto.';}
+  else if(what==='sat'){var e=a3GeoEcl('sat',d),R=AST.R,i=28.06*R,Om=169.51*R,lam=e.lon*R,be=e.lat*R;var Bt=Math.asin(Math.sin(i)*Math.cos(be)*Math.sin(lam-Om)-Math.cos(i)*Math.sin(be));
+    var R0=W*.09,k=Math.abs(Math.sin(Bt)),ring=function(back){c.save();c.beginPath();if(back)c.rect(0,0,W,cy);else c.rect(0,cy,W,H);c.clip();
+      [[2.27,2.03,'rgba(214,196,152,.85)'],[1.97,1.55,'rgba(236,218,176,.95)'],[1.55,1.24,'rgba(160,140,110,.45)']].forEach(function(q){c.fillStyle=q[2];c.beginPath();c.ellipse(cx,cy,R0*q[0],Math.max(.7,R0*q[0]*k),0,0,Math.PI*2);c.ellipse(cx,cy,R0*q[1],Math.max(.3,R0*q[1]*k),0,0,Math.PI*2,true);c.fill('evenodd');});c.restore();};
+    ring(Bt<0);var g2=c.createLinearGradient(0,cy-R0,0,cy+R0);g2.addColorStop(0,'#e8d6a6');g2.addColorStop(.5,'#f3e5bd');g2.addColorStop(1,'#cdb47f');c.fillStyle=g2;c.beginPath();c.ellipse(cx,cy,R0,R0*.9,0,0,Math.PI*2);c.fill();ring(Bt>=0);
+    txt='Saturno e i suoi anelli, inclinati oggi di '+Math.abs(Bt/R).toFixed(1).replace('.',',')+'° verso di noi'+(Math.abs(Bt/R)<4?': sono quasi di taglio, sottilissimi':'')+'. Galileo, nel 1610, li scambiò per due “orecchie”.';}
+  else if(what==='moon'){var m=astMoonHor(d),R0=W*.4,k=Math.cos(m.phase*Math.PI),wax=m.elong<180;c.save();if(!wax){c.translate(cx,cy);c.scale(-1,1);c.translate(-cx,-cy);}
+    c.fillStyle='#2a2d36';c.beginPath();c.arc(cx,cy,R0,0,Math.PI*2);c.fill();c.fillStyle='#e6e4da';c.beginPath();c.arc(cx,cy,R0,-Math.PI/2,Math.PI/2,false);c.ellipse(cx,cy,Math.abs(k)*R0,R0,0,Math.PI/2,-Math.PI/2,k>0);c.fill();
+    c.globalCompositeOperation='source-atop';c.fillStyle='rgba(120,118,110,.45)';[[-.25,-.3,.22],[.15,.2,.28],[-.42,.25,.14],[.3,-.35,.12],[-.05,-.05,.1],[.45,.05,.1]].forEach(function(q){c.beginPath();c.arc(cx+q[0]*R0,cy+q[1]*R0,q[2]*R0,0,Math.PI*2);c.fill();});
+    c.fillStyle='rgba(255,255,255,.35)';for(var j=0;j<60;j++){var a=j*2.4,rr=R0*Math.sqrt((j*.618)%1);c.beginPath();c.arc(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr,1+(j%4),0,Math.PI*2);c.fill();}c.restore();
+    txt='La Luna, illuminata al '+Math.round(m.phase*100)+'%. Le macchie scure sono i “mari”: pianure di lava solidificata. I crateri si vedono meglio lungo il confine tra luce e ombra.';}
+  else if(what==='ven'||what==='mar'){var e=a3GeoEcl(what,d),f=a3Phase(e),R0=Math.max(6,W*(what==='ven'?.05/Math.max(.28,e.D):.025/Math.max(.4,e.D))),k=1-2*f;
+    c.fillStyle=what==='ven'?'#fbf6e6':'#d9764a';c.beginPath();c.arc(cx,cy,R0,-Math.PI/2,Math.PI/2,false);c.ellipse(cx,cy,Math.abs(k)*R0,R0,0,Math.PI/2,-Math.PI/2,k>0);c.fill();
+    if(what==='mar'){c.fillStyle='#fff';c.beginPath();c.ellipse(cx,cy-R0*.85,R0*.25,R0*.1,0,0,Math.PI*2);c.fill();}
+    txt=what==='ven'?'Venere ha le fasi come la Luna: oggi è illuminata al '+Math.round(f*100)+'%. Fu Galileo a vederle per primo, una prova che i pianeti girano intorno al Sole.':'Marte, il pianeta rosso: in cima la calotta polare di ghiaccio. Oggi è a '+e.D.toFixed(2).replace('.',',')+' volte la distanza Terra-Sole.';}
+  c.restore();c.strokeStyle='#1d2330';c.lineWidth=8;c.beginPath();c.arc(cx,cy,Rr,0,Math.PI*2);c.stroke();return txt;}
+function eyeList(){var d=a3Now(),lst=astLST(d),L=[],m=astMoonHor(d);if(m.alt>.05)L.push(['moon','Luna']);
+  [['jup','Giove'],['sat','Saturno'],['ven','Venere'],['mar','Marte']].forEach(function(p){var q=astPlanet(SKYD.p[p[0]],SKYD.p.ter,d);if(astHor(q.ra,q.dec,lst).alt>.08)L.push(p);});return L;}
+if(typeof astAsk==='function'){var eyeAsk0=astAsk;astAsk=function(){eyeAsk0();try{
+  var card=document.querySelector('#astBox .astCard'),fr=$('astFr');if(!card||!fr)return;var old=$('eyeWrap');if(old)old.remove();
+  var w=document.createElement('div');w.id='eyeWrap';fr.parentNode.insertBefore(w,fr);
+  var dk=LGT.dark||0,L=eyeList();
+  if(dk<.5||!L.length){w.innerHTML='<p class="eyeNo">'+(dk<.5?'«Di giorno nell’oculare non vedremmo nulla: torni col buio, le farò vedere i pianeti.»':'«Stanotte né la Luna né i pianeti sono in cielo: intanto guardi la diretta.»')+'</p>';return;}
+  w.innerHTML='<div class="eyeRow"><canvas id="eyeCv" width="300" height="300"></canvas><div><b>Nell’oculare, adesso</b><div class="eyeBtn"></div><p id="eyeTx"></p></div></div>';
+  var bx=w.querySelector('.eyeBtn');L.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.textContent=p[1];b.addEventListener('click',function(){bx.querySelectorAll('button').forEach(function(x){x.classList.remove('on');});b.classList.add('on');$('eyeTx').textContent=eyeDraw($('eyeCv'),p[0]);});bx.appendChild(b);if(i===0)setTimeout(function(){b.click();},0);});
+  $('astSay').textContent='«Buonasera! Venga, guardi qui nell’oculare. E se vuole, sotto c’è anche la diretta del Virtual Telescope.»';}catch(e){console.error(e);}};
+  var est=document.createElement('style');est.textContent='#eyeWrap{margin:0 0 12px}.eyeRow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#eyeCv{width:min(300px,70vw);height:auto;border-radius:50%;box-shadow:0 0 0 6px #1d2330,0 0 30px rgba(120,160,255,.15)}'+
+    '.eyeRow>div{flex:1;min-width:200px}.eyeBtn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.eyeBtn button{font:700 13px system-ui,sans-serif;border-radius:999px;padding:6px 12px;border:1px solid #3a5a8f;background:#16223a;color:#dfe8f8;cursor:pointer}.eyeBtn button.on{background:#2f6fd6;border-color:#2f6fd6}'+
+    '#eyeTx{margin:6px 0 0;font-size:14px;color:#cfd8e8}.eyeNo{color:#cfd8e8;font-style:italic}';document.head.appendChild(est);}
+/* ---------- tutto insieme, ogni fotogramma ---------- */
+var a3Tr0=trSync;trSync=function(dt){a3Tr0(dt);
+  try{issTick(dt);}catch(e){if(!A3.e1){A3.e1=1;console.error(e);}}
+  try{a3EvTick(dt);}catch(e){if(!A3.e2){A3.e2=1;console.error(e);}}
+  try{mwTick(dt);}catch(e){if(!A3.e3){A3.e3=1;console.error(e);}}};
+/* ===== FINE ASTRONOMIA 3 ===== */
 /* ================= FERENTINO: Sant'Agata con l'ITE, San Francesco con il «Martino Filetico», il Testamento di Aulo Quintilio Prisco, le porte della città =================
    Modelli fatti su misura dalle foto. Ognuno si sposta e si ruota in modalità God (Q/E) come le altre costruzioni. */
 var FER={def:{
