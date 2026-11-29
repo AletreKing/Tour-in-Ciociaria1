@@ -1,7 +1,7 @@
 {
  "name": "Ciociaria da scoprire",
  "short_name": "Ciociaria",
- "description": "Mappa e gioco di guida sui luoghi della provincia di Frosinone – ITE Ferentino",
+ "description": "Mappa e gioco di guida sui luoghi della provincia di Frosinone – Liceo tecnologico AFM di Ferentino",
  "start_url": "./guida.html",
  "scope": "./",
  "display": "standalone",

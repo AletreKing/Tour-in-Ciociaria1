@@ -1,7 +1,7 @@
 {
  "id": "/admin.html",
- "name": "Schede dei luoghi · ITE Ferentino",
- "short_name": "Schede ITE",
+ "name": "Schede dei luoghi · Liceo tecnologico AFM di Ferentino",
+ "short_name": "Schede Liceo",
  "description": "Area dei docenti di Ciociaria da scoprire: schede dei luoghi e proposte dei ragazzi",
  "start_url": "/admin.html",
  "scope": "/",
