@@ -111,7 +111,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
     <label class="btn" title="Vale per tutti quando il pacchetto viene caricato sul sito"><input type="checkbox" id="setRadio"> Radio nel gioco</label>
     <button class="btn" type="button" id="manBtn" title="Il manifesto con il programma della festa: compare sul cartellone accanto al parcheggio del paese, nel gioco">Aggiungi manifesto</button>
     <button class="btn" type="button" id="clsBtn" title="Classifica dei giocatori, nuova gara">Classifica</button>
-    <button class="btn" type="button" id="propBtn" title="Foto, testi, video e modelli 3D mandati dai ragazzi dal gioco">Proposte dei ragazzi</button>
+    <button class="btn" type="button" id="propBtn" title="Foto, testi, video e modelli 3D mandati dai ragazzi dal gioco">Proposte e idee dei ragazzi</button>
     <button class="btn pri" type="button" id="pubGh" title="Solo per il responsabile del sito: serve la chiave di GitHub">Pubblica sul sito</button>
   </div>
 </header>
@@ -148,6 +148,8 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 <div id="propBox" hidden><div class="in" style="max-width:860px;width:100%;max-height:90vh;overflow:auto">
   <h2 style="margin:0">Proposte dei ragazzi</h2>
   <p style="margin:0" class="note">Arrivano dal gioco (pulsante «Proponi» nella scheda di un luogo). Guarda, scegli cosa tenere e aggiungilo alla scheda: poi «Pubblica sul sito». Serve la chiave di GitHub del responsabile.</p>
+  <p style="margin:0" class="note">Qui arrivano anche le <b>idee e segnalazioni</b> (pulsante «💡 Idee» del gioco): errori, luoghi, novità, sorprese, attività. Puoi dare 7 punti all’autore e chiuderle quando le hai lette o realizzate; «Copia l’elenco» le copia come testo, da incollare a Claude o in un documento.</p>
+  <div class="row" style="flex-wrap:wrap;gap:8px"><label>Mostra <select id="propFil"><option value="">tutto</option><option value="luoghi">proposte per i luoghi</option><option value="@">tutte le idee e segnalazioni</option><option value="@bug">🐞 errori</option><option value="@luogo">📍 luoghi o schede</option><option value="@novita">✨ novità</option><option value="@sorpresa">🎁 sorprese</option><option value="@attivita">🎯 attività</option></select></label><button class="btn" type="button" id="propCopy">Copia l’elenco</button></div>
   <p id="propMsg" style="margin:0"></p>
   <div id="propList" style="display:grid;gap:12px"></div>
   <div class="row"><button class="btn" type="button" id="propReload">Aggiorna</button><button class="btn" type="button" id="propClose">Chiudi</button></div>
@@ -412,8 +414,17 @@ function prLoad(){
     .then(function(L){PR.list=L;prDraw();});
   }).catch(function(e){prMsg('Non riesco a leggere le proposte: '+(e&&e.message||e));});
 }
+function prVis(m){var f=$('propFil')?$('propFil').value:'',l=String(m.luogo||'');if(!f)return true;if(f==='luoghi')return l.charAt(0)!=='@';if(f==='@')return l.charAt(0)==='@';return l===f;}
+function prIdea(m,i){var fotos=m.files.filter(function(f){return /^foto-\d\.jpg$/.test(f.name);});
+  return'<div class="item" style="display:grid;gap:6px;border:1px solid var(--line);border-left:4px solid #f2b705;border-radius:10px;padding:10px">'+
+    '<b>'+esc(m.nomeLuogo||m.luogo)+(m.titolo?' · '+esc(m.titolo):'')+'</b><span class="note">'+esc(m.autore||'?')+(m.classe?' · '+esc(m.classe):'')+' · '+esc(m.email||'')+' · '+(m.quando?new Date(m.quando).toLocaleString('it-IT'):'')+'</span>'+
+    (m.testo?'<div style="white-space:pre-wrap;max-height:220px;overflow:auto;background:rgba(255,255,255,.04);padding:8px;border-radius:8px">'+esc(m.testo)+'</div>':'')+
+    (m.dove?'<span class="note">Dove: '+esc(m.dove)+'</span>':'')+(m.disp?'<span class="note">Dispositivo: '+esc(m.disp)+'</span>':'')+
+    (fotos.length?'<div class="thumbs">'+fotos.map(function(f){return'<div class="th"><img alt="" data-pr="'+esc(f.path)+'"></div>';}).join('')+'</div>':'')+
+    '<div class="row"><button class="btn del" type="button" data-pa="close" data-i="'+i+'">Chiudi (letta o fatta)</button><button class="btn pri" type="button" data-pa="pts" data-i="'+i+'">Dai 7 punti all’autore</button></div></div>';}
 function prDraw(){
   $('propList').innerHTML=PR.list.map(function(m,i){
+    if(!prVis(m))return'';if(String(m.luogo||'').charAt(0)==='@')return prIdea(m,i);
     var p=BYK[m.luogo],fotos=m.files.filter(function(f){return /^foto-\d\.jpg$/.test(f.name);}),mod=m.files.some(function(f){return f.name==='modello.glb';});
     return'<div class="item" style="display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px">'+
       '<b>'+esc(m.nomeLuogo||m.luogo||'?')+'</b><span class="note">'+esc(m.autore||'?')+(m.classe?' · '+esc(m.classe):'')+' · '+esc(m.email||'')+' · '+(m.quando?new Date(m.quando).toLocaleString('it-IT'):'')+(p?'':' · <span class="no">luogo non trovato nelle schede</span>')+'</span>'+
@@ -453,8 +464,13 @@ function prOk(i){
 $('propBtn').addEventListener('click',function(){$('propBox').hidden=false;prLoad();});
 $('propClose').addEventListener('click',function(){$('propBox').hidden=true;});
 $('propReload').addEventListener('click',prLoad);
+$('propFil').addEventListener('change',prDraw);
+$('propCopy').addEventListener('click',function(){var L=PR.list.filter(prVis).map(function(m,i){return(i+1)+'. ['+(m.nomeLuogo||m.luogo)+'] '+(m.titolo||'')+'\n'+(m.testo||'')+(m.dove?'\nDove: '+m.dove:'')+(m.disp?'\nDispositivo: '+m.disp:'')+'\n— '+(m.autore||'?')+(m.classe?' ('+m.classe+')':'')+', '+(m.quando?new Date(m.quando).toLocaleString('it-IT'):'');}).join('\n\n');
+  if(!L){toast('Niente da copiare');return;}(navigator.clipboard?navigator.clipboard.writeText(L):Promise.reject()).then(function(){toast('Elenco copiato: '+PR.list.filter(prVis).length+' voci');}).catch(function(){var t=document.createElement('textarea');t.value=L;document.body.appendChild(t);t.select();try{document.execCommand('copy');toast('Elenco copiato');}catch(e){}t.remove();});});
 $('propList').addEventListener('click',function(e){var b=e.target.closest('[data-pa]');if(!b)return;var i=+b.dataset.i,m=PR.list[i];
   if(b.dataset.pa==='ok')prOk(i);
+  else if(b.dataset.pa==='pts')clsPremio(m,{testo:true,foto:false});
+  else if(b.dataset.pa==='close'){prMsg('Chiudo…');prDel(ghCfg(),m).then(function(){PR.list.splice(i,1);prDraw();prMsg('Chiusa.');}).catch(function(){prMsg('Non riesco a chiuderla.');});}
   else if(confirm('Scartare la proposta di '+(m.autore||'?')+'? Verrà cancellata.')){prMsg('Scarto…');prDel(ghCfg(),m).then(function(){PR.list.splice(i,1);prDraw();prMsg('Proposta scartata.');}).catch(function(){prMsg('Non riesco a scartarla.');});}
 });
 /* ---------- classifica: nuova gara, velocizzazioni, punti per le proposte approvate ---------- */

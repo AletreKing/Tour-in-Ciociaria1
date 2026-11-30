@@ -12654,6 +12654,91 @@ var a3Tr0=trSync;trSync=function(dt){a3Tr0(dt);
   try{a3EvTick(dt);}catch(e){if(!A3.e2){A3.e2=1;console.error(e);}}
   try{mwTick(dt);}catch(e){if(!A3.e3){A3.e3=1;console.error(e);}}};
 /* ===== FINE ASTRONOMIA 3 ===== */
+/* ================= IDEE E SEGNALAZIONI: dal gioco i ragazzi mandano errori, nuovi luoghi, novità, sorprese, attività;
+   arrivano ai docenti insieme alle altre proposte (ramo «proposte»), con la foto dello schermo e il punto del gioco ================= */
+var IDEA={busy:false,tipo:'',shot:null};
+var IDEAT=[
+  ['bug','🐞','Errore','Che cosa stavi facendo? Che cosa è successo? Che cosa ti aspettavi invece?\nes. «Guidavo verso Alatri: l’auto è passata dentro una casa»'],
+  ['luogo','📍','Luogo o scheda','Quale luogo manca o va corretto? Che cosa c’è da sapere?\nes. «Manca la fontana di Piazza Mazzini a Ripi: è del 1890…»'],
+  ['novita','✨','Novità','Che cosa aggiungeresti al gioco? Come funzionerebbe?\nes. «Un trenino che passa sulla vecchia ferrovia Fiuggi-Roma»'],
+  ['sorpresa','🎁','Sorpresa','Che cosa trova il giocatore, dove e quando? Perché è divertente?\nes. «Di notte, al castello di Fumone, compare un fantasma»'],
+  ['attivita','🎯','Attività o missione','Che cosa deve fare il giocatore? Che cosa vince?\nes. «Fotografa le tre fontane di Ferentino prima del tramonto»']];
+function ideaBox(){
+  if($('ideaOv'))return $('ideaOv');
+  var d=document.createElement('div');d.id='ideaOv';d.hidden=true;
+  d.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-labelledby="idH">'+
+    '<h2 id="idH">💡 Idee e segnalazioni</h2><p class="note">Hai trovato un errore o hai un’idea per il gioco? Scrivila qui: la leggono i docenti. Le idee migliori entrano nel gioco con il tuo nome.</p>'+
+    '<div class="tipi" role="radiogroup" aria-label="Tipo"></div>'+
+    '<label>Titolo<input id="idTit" maxlength="160" placeholder="In poche parole"></label>'+
+    '<label>Descrizione<textarea id="idTxt" rows="6" maxlength="6000"></textarea></label>'+
+    '<div class="two"><label>Nome e cognome<input id="idAut" maxlength="80" autocomplete="name"></label><label>Classe o gruppo<input id="idCl" maxlength="20" placeholder="es. 3F · gruppo 2"></label></div>'+
+    '<label class="chk"><input type="checkbox" id="idShot" checked> Allega la foto dello schermo di adesso <span class="note" id="idDove"></span></label>'+
+    '<img id="idPrev" alt="Foto dello schermo">'+
+    '<label>Altre foto (facoltative, fino a 3)<input id="idFoto" type="file" accept="image/*" multiple></label>'+
+    '<p class="tot" id="idMsg" role="status" aria-live="polite"></p>'+
+    '<div class="acts"><button class="chip" id="idNo" type="button">Chiudi</button><button class="go" id="idGo" type="button">Invia ai docenti</button></div></div>';
+  $('game').appendChild(d);
+  var st=document.createElement('style');st.textContent='#ideaOv{position:absolute;inset:0;z-index:31;overflow-y:auto;display:grid;place-items:center;background:rgba(11,17,27,.88);padding:16px}#ideaOv[hidden]{display:none}'+
+    '#ideaOv .box{display:grid;gap:10px;width:min(100%,580px);padding:16px;border-radius:14px;background:var(--night,#0f1724);border:1px solid var(--line,#2a3a52);color:var(--ink,#e8eefb)}#ideaOv h2{margin:0;font-size:20px}'+
+    '#ideaOv label{display:grid;gap:4px;font-size:13px;color:#b9c6da}#ideaOv input:not([type=checkbox]),#ideaOv textarea{font:15px system-ui,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid #33465f;background:#0a111c;color:#eef3fb}'+
+    '#ideaOv .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:480px){#ideaOv .two{grid-template-columns:1fr}}'+
+    '#ideaOv .tipi{display:flex;flex-wrap:wrap;gap:6px}#ideaOv .tipi button{font:700 14px system-ui,sans-serif;border-radius:999px;padding:8px 12px;border:1px solid #33465f;background:#132035;color:#dfe8f8;cursor:pointer}#ideaOv .tipi button[aria-checked=true]{background:#f2b705;color:#1d2a3a;border-color:#f2b705}'+
+    '#ideaOv label.chk{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#ideaOv .note{font-size:12px;color:#93a3bb;margin:0}#idPrev{max-width:100%;max-height:150px;border-radius:8px;border:1px solid #33465f;justify-self:start}#idPrev[hidden]{display:none}'+
+    '#ideaOv .acts{display:flex;justify-content:flex-end;gap:8px}#ideaOv .go{font:800 15px system-ui,sans-serif;border-radius:999px;padding:10px 18px;border:0;background:#f2b705;color:#1d2a3a;cursor:pointer}#ideaOv .go:disabled{opacity:.6}#ideaOv .tot{min-height:1.2em;margin:0;font-weight:700}'+
+    '#btnIdea{font-weight:800}#menuIdea{display:inline-flex;width:auto;max-width:max-content;margin:0 0 12px 8px;cursor:pointer}';
+  document.head.appendChild(st);
+  var T=d.querySelector('.tipi');IDEAT.forEach(function(t){var b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.dataset.t=t[0];b.textContent=t[1]+' '+t[2];
+    b.addEventListener('click',function(){ideaTipo(t[0]);});T.appendChild(b);});
+  $('idNo').addEventListener('click',function(){if(!IDEA.busy){d.hidden=true;if(IDEA.wasP!=null)paused=IDEA.wasP;}});
+  $('idGo').addEventListener('click',ideaSend);
+  $('idShot').addEventListener('change',function(){$('idPrev').hidden=!$('idShot').checked||!IDEA.shot;});
+  d.addEventListener('pointerdown',function(e){e.stopPropagation();});d.addEventListener('keydown',function(e){e.stopPropagation();});d.addEventListener('keyup',function(e){e.stopPropagation();});
+  return d;}
+function ideaTipo(k){IDEA.tipo=k;var t=IDEAT.filter(function(x){return x[0]===k;})[0];
+  $('ideaOv').querySelectorAll('.tipi button').forEach(function(b){b.setAttribute('aria-checked',b.dataset.t===k?'true':'false');});
+  $('idTxt').placeholder=t?t[3]:'';}
+function ideaWhere(){   /* dove si trova il giocatore, per ritrovare il punto */
+  try{var x=PW&&PW.on?PW.x:car.x,z=PW&&PW.on?PW.z:car.z,tn=null,bd=1e9;(NET&&NET.towns||[]).forEach(function(t){var d=Math.hypot(t.x-x,t.z-z);if(d<bd){bd=d;tn=t;}});
+    var lat=41.62+z/110574,lon=13.5-x/(Math.cos(41.62*Math.PI/180)*111320);
+    return{txt:(tn?(bd<(tn.r||300)?'a '+tn.n:'a '+(bd/1000).toFixed(1).replace('.',',')+' km da '+tn.n):'')+' · '+lat.toFixed(5)+', '+lon.toFixed(5),x:Math.round(x),z:Math.round(z)};}catch(e){return{txt:'',x:0,z:0};}}
+function ideaShot(){   /* foto dello schermo: si ridisegna la scena e si legge subito il canvas */
+  try{if(world==='net'||state==='drive'){renderer.render(scene,camera);}var c=renderer.domElement,s=Math.min(1,1280/Math.max(c.width,c.height)),k=document.createElement('canvas');k.width=Math.round(c.width*s);k.height=Math.round(c.height*s);
+    k.getContext('2d').drawImage(c,0,0,k.width,k.height);return k.toDataURL('image/jpeg',.82);}catch(e){return null;}}
+function ideaOpen(){
+  if(!PROP.me){if(confirm('Per mandare un’idea serve l’account della scuola. Vuoi entrare adesso?'))location.href='/login.html?next='+encodeURIComponent(location.pathname+location.search);return;}
+  IDEA.shot=state==='drive'||state==='menu'?ideaShot():null;var d=ideaBox(),w=ideaWhere();IDEA.where=w;
+  if(!$('idAut').value)$('idAut').value=PROP.me.name||'';
+  try{var mm=JSON.parse(localStorage.getItem('cds_prop')||'{}');if(mm.cl&&!$('idCl').value)$('idCl').value=mm.cl;}catch(e){}
+  $('idTit').value='';$('idTxt').value='';$('idFoto').value='';$('idMsg').textContent='';$('idShot').checked=!!IDEA.shot;
+  $('idPrev').src=IDEA.shot||'';$('idPrev').hidden=!IDEA.shot;$('idDove').textContent=state==='drive'&&w.txt?'('+w.txt+')':'';
+  ideaTipo(IDEA.tipo||'bug');IDEA.wasP=paused;if(state==='drive')paused=true;d.hidden=false;}
+function ideaSend(){
+  if(IDEA.busy)return;var msg=$('idMsg'),t=IDEAT.filter(function(x){return x[0]===IDEA.tipo;})[0],txt=$('idTxt').value.trim(),tit=$('idTit').value.trim();
+  if(!t){msg.textContent='Scegli che cosa vuoi mandare.';return;}
+  if(!$('idAut').value.trim()){msg.textContent='Scrivi il tuo nome e cognome.';return;}
+  if(txt.length<10){msg.textContent='Racconta un po’ di più nella descrizione.';return;}
+  var fotos=[].slice.call($('idFoto').files||[]).slice(0,3),shot=$('idShot').checked&&IDEA.shot;
+  try{localStorage.setItem('cds_prop',JSON.stringify({cl:$('idCl').value.trim()}));}catch(e){}
+  var dev=(screen.width+'×'+screen.height)+' · '+(/iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent)?'tablet':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'telefono':'computer')+' · '+((navigator.userAgent.match(/(Firefox|Edg|OPR|Chrome|Safari)\/[\d.]+/)||[''])[0]);
+  IDEA.busy=true;$('idGo').disabled=true;msg.textContent='Invio…';
+  propPost({op:'new',luogo:'@'+t[0],nomeLuogo:t[1]+' '+t[2],tipo:t[0],autore:$('idAut').value.trim(),classe:$('idCl').value.trim(),titolo:tit,testo:txt,
+    dove:state==='drive'?IDEA.where.txt+' · x '+IDEA.where.x+', z '+IDEA.where.z:'(dal menu)',disp:dev})
+  .then(function(j){var chain=Promise.resolve(),n=0;
+    if(shot){n++;chain=chain.then(function(){msg.textContent='Carico la foto dello schermo…';return propPost({op:'file',id:j.id,tok:j.tok,name:'foto-1.jpg',b64:shot.split(',')[1]});});}
+    fotos.forEach(function(f,i){var k=++n;chain=chain.then(function(){msg.textContent='Carico la foto '+(i+1)+'…';return propJpeg(f).then(function(b){return propPost({op:'file',id:j.id,tok:j.tok,name:'foto-'+k+'.jpg',b64:b});});});});
+    return chain;})
+  .then(function(){msg.textContent='Arrivata! Grazie: i docenti la leggeranno presto.';$('idTit').value='';$('idTxt').value='';$('idFoto').value='';
+    setTimeout(function(){if(!IDEA.busy){$('ideaOv').hidden=true;if(IDEA.wasP!=null)paused=IDEA.wasP;}},1800);})
+  .catch(function(e){msg.textContent='Non riesco a inviare: '+(e&&e.message||e);})
+  .then(function(){IDEA.busy=false;$('idGo').disabled=false;});}
+/* i pulsanti: in alto durante il gioco e nella schermata iniziale */
+(function(){
+  var tb=$('topbtns');if(tb&&!$('btnIdea')){var b=document.createElement('button');b.className='chip';b.id='btnIdea';b.type='button';b.textContent='💡 Idee';b.title='Idee e segnalazioni';tb.appendChild(b);
+    b.addEventListener('click',function(e){e.stopPropagation();ideaOpen();});b.addEventListener('pointerdown',function(e){e.stopPropagation();});}
+  var mp=document.querySelector('a.chip[href="mappa.html"]');if(mp&&!$('menuIdea')){var m=document.createElement('button');m.type='button';m.className='chip';m.id='menuIdea';m.textContent='💡 Idee e segnalazioni';
+    mp.parentNode.insertBefore(m,mp.nextSibling);m.addEventListener('click',ideaOpen);ideaBox();}
+})();
+/* ===== FINE IDEE ===== */
 /* ================= FERENTINO: Sant'Agata con l'ITE, San Francesco con il «Martino Filetico», il Testamento di Aulo Quintilio Prisco, le porte della città =================
    Modelli fatti su misura dalle foto. Ognuno si sposta e si ruota in modalità God (Q/E) come le altre costruzioni. */
 var FER={def:{

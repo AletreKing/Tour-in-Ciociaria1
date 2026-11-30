@@ -36,6 +36,7 @@ module.exports = async (req, res) => {
       const d = new Date(), id = d.toISOString().slice(0, 19).replace(/[-:T]/g, '') + '-' + crypto.randomBytes(3).toString('hex');
       const meta = { id, luogo, nomeLuogo: s(b.nomeLuogo, 200), autore: s(b.autore || u.name, 80), classe: s(b.classe, 20), email: u.email, pid: A.pidOf(u.email), titolo: s(b.titolo, 160), testo: s(b.testo, 6000),
         video: s(b.video, 400), file: [], quando: d.toISOString() };
+      if (luogo.charAt(0) === '@') { meta.tipo = s(b.tipo, 20); meta.dove = s(b.dove, 300); meta.disp = s(b.disp, 200); }
       if (meta.video && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com|player\.vimeo\.com)\//i.test(meta.video)) return A.json(res, 400, { error: 'Il video deve essere un link di YouTube o Vimeo' });
       await ensureBranch();
       await put('proposte/' + id + '/meta.json', Buffer.from(JSON.stringify(meta, null, 1)).toString('base64'), 'Proposta per «' + (meta.nomeLuogo || luogo) + '» di ' + meta.autore);
