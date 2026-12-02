@@ -3384,6 +3384,18 @@ function buildCar(){
 var car={s:0,d:0,x:0,z:0,th:0,vx:0,vz:0,w:0,rpm:900,gear:0,thr:0,brk:0,hb:true,steer:0,cut:0,slide:0,spin:false,y:0,vf:0,impact:0,wrot:0,lh:0,fuel:0,odo:0,tw:58,to:52};
 var inp={gas:false,brake:false,kbL:false,kbR:false,strip:0};
 var state='menu',paused=false,camMode=0,camTh=0,gameT=0;
+/* altezza della visuale, con la rotellina del mouse (o PagSu/PagGiù): in abitacolo è l'altezza del sedile, da fuori quella della telecamera */
+var SEAT=(function(){var o={in:0,out:0};try{var j=JSON.parse(localStorage.getItem('au_seat')||'{}');o.in=+j.in||0;o.out=+j.out||0;}catch(e){}return o;})();
+function seatMove(k){
+  if(camMode===1){SEAT.in=Math.max(-.15,Math.min(.45,Math.round((SEAT.in+k*.05)*100)/100));}
+  else{SEAT.out=Math.max(-1.5,Math.min(10,Math.round((SEAT.out+k*.5)*10)/10));}
+  try{localStorage.setItem('au_seat',JSON.stringify(SEAT));}catch(e){}
+  try{var v=camMode===1?SEAT.in:SEAT.out;say(camMode===1?'💺 Sedile '+(v===0?'normale':(v>0?'+':'−')+Math.round(Math.abs(v)*100)+' cm'):'🎥 Visuale '+(v===0?'normale':(v>0?'più alta di ':'più bassa di ')+String(Math.abs(v)).replace('.',',')+' m'),'',1200);}catch(e){}}
+function seatOk(){return state==='drive'&&!paused&&!(typeof BM!=='undefined'&&BM.on)&&!(typeof DRN!=='undefined'&&DRN.on)&&!(typeof GOD!=='undefined'&&GOD.on)&&!(typeof SKYV!=='undefined'&&SKYV.on)&&!(typeof WALK!=='undefined'&&WALK.on)&&!(typeof BINO!=='undefined'&&BINO.on)&&!(typeof PW!=='undefined'&&PW.on)&&!(typeof COLL!=='undefined'&&COLL.on)&&!(typeof CAVE!=='undefined'&&CAVE.on);}
+(function(){var acc=0,t0=0;
+  window.addEventListener('wheel',function(e){if(!seatOk())return;var tg=e.target;if(tg&&tg.closest&&tg.closest('.box,dialog,[role=dialog],#map,#bmap,input,textarea,select'))return;
+    e.preventDefault();acc+=e.deltaMode===1?e.deltaY*30:e.deltaY;var now=performance.now();if(Math.abs(acc)<60&&now-t0<400)return;t0=now;seatMove(acc<0?1:-1);acc=0;},{passive:false});
+  window.addEventListener('keydown',function(e){if(!seatOk())return;var tg=e.target;if(tg&&/INPUT|TEXTAREA|SELECT/.test(tg.tagName))return;if(e.key==='PageUp'){e.preventDefault();seatMove(1);}else if(e.key==='PageDown'){e.preventDefault();seatMove(-1);}});})();
 var race={idx:0,lapStart:null,best:null,started:false,t0:null,vmax:0,done:false,time:null,fines:[],tut:[],seen:{},ps:0};
 
 function placeCar(x,z,th){car.x=x;car.z=z;car.th=th;car.vx=car.vz=car.w=0;car.thr=car.brk=0;car.gear=0;car.rpm=spec.idle;car.hb=true;camTh=th;}
@@ -4289,7 +4301,7 @@ function cameraTick(dt){
   }else if(camMode===1){
     var dx=spec.W*.19;  /* sinistra dell'auto = +x locale */
     /* l'occhio del guidatore segue l'auto anche quando sale sul cordolo o è inclinata in salita/discesa: prima restava all'altezza della strada e finiva sotto il cruscotto */
-    carG.updateMatrixWorld(true);var ev=new THREE.Vector3(dx,spec.cam.y+.1,spec.cam.z).applyMatrix4(carG.matrixWorld);camera.position.copy(ev);
+    carG.updateMatrixWorld(true);var ev=new THREE.Vector3(dx,spec.cam.y+.1+SEAT.in,spec.cam.z).applyMatrix4(carG.matrixWorld);camera.position.copy(ev);
     var la=-car.steer*.1+look.yaw,ld=new THREE.Vector3(Math.sin(la)*10,-.2+Math.tan(look.pitch)*10,Math.cos(la)*10).transformDirection(carG.matrixWorld).multiplyScalar(10);
     camera.lookAt(ev.x+ld.x,ev.y+ld.y,ev.z+ld.z);
     camera.fov=aspect<1?86:70;
@@ -4302,8 +4314,8 @@ function cameraTick(dt){
     if(world==='net'){var cpr=netProbe(car.x,car.z),ctu=cpr&&NET.E[cpr.e].tu&&cpr.d<NET.E[cpr.e].half+2;if(!ctu){var ct=terrH(cxp+OX,czp+OZ),cs2=selH(cxp+OX,czp+OZ);cgy=Math.max(cgy,Math.min(ct+1.1,cy+9),isFinite(cs2)?Math.min(cs2+1.2,cy+9):-1e9);}}
     if(world==='net'&&!ctu){for(var cf=.3;cf<.95;cf+=.2){var sxp=X+(cxp-X)*cf+OX,szp=Z+(czp-Z)*cf+OZ,sh=Math.max(netY(sxp,szp),terrH(sxp,szp)),ss=selH(sxp,szp);if(isFinite(ss))sh=Math.max(sh,ss);
       var need=cy+1.15+(sh+.5-cy-1.15)/cf;if(need>cgy)cgy=Math.min(need,cy+10);}}
-    camera.position.set(cxp,Math.max(cgy,cy+2.7-look.pitch*5),czp);
-    camera.lookAt(X+s*3.5*kf,cy+1.15,Z+c*3.5*kf);
+    camera.position.set(cxp,Math.max(cgy,cy+2.7-look.pitch*5)+SEAT.out,czp);
+    camera.lookAt(X+s*3.5*kf,cy+1.15+SEAT.out*.3,Z+c*3.5*kf);
     camera.fov=(aspect<1?78:60)+Math.min(16,sp*.2);
   }
   if(shake>0){shake-=dt;camera.position.x+=(Math.random()-.5)*shake*.5;camera.position.y+=(Math.random()-.5)*shake*.4;}
