@@ -13344,6 +13344,194 @@ var ferLmTile0=lmTile;lmTile=function(F,tx,tz,ox,oz,obs,VPL,r){ferMarkAll();ferL
   M['F:ripi-subiaco']={n:'Monumento a Domenico Subiaco',D:2.4,W:2.4,poi:'Monumento a Domenico Subiaco',com:'Ripi',mk:2.2};
   M['F:ripi-belvedere']={n:'Belvedere di viale Umberto I',D:.5,W:.5,poi:'Belvedere di viale Umberto I',com:'Ripi',mk:9,xb:[[8.6,0,5.6,68]]};
 })();
+/* ================= STADIO BENITO STIRPE (Frosinone, viale Olimpia): ricostruito dalla pianta e dalle foto =================
+   Campo 105×68; curve Nord e Sud e tribuna Est in un solo anello a U con le seggioline gialle e blu e il tetto bianco piatto;
+   la Main Stand a due anelli con le seggioline blu sotto il grande tetto a traliccio d'acciaio; quattro torri faro.
+   Si sposta e si ruota in modalità God come gli altri monumenti. Quando c'è la partita: tifosi, cori, trombe, gol. */
+(function(){FER.def['F:stirpe']={x:14826.4,z:1553.8,dx:0,dz:0,dy:0,rot:-38};
+  FER.dim['F:stirpe']={n:'Stadio Benito Stirpe',D:2,W:2,xb:[[2,-6,88,74]]};FERB['F:stirpe']=stpBuild;})();
+var STP={p:null,lamp:null,crowd:null,glow:null,t:0,au:null,said:0,jump:0,nextChant:6,nextGoal:90,nextHorn:20};
+var STPC=null;function stpCols(){if(STPC)return STPC;STPC={grassA:hc(0x3f8a36),grassB:hc(0x4c9b42),line:hc(0xf4f4f4),yel:hc(0xf2c200),yelD:hc(0xe0b000),blu:hc(0x1f4fa8),bluL:hc(0x5a9be0),bluM:hc(0x2f6fd6),bluD:hc(0x1d3b80),
+  brown:hc(0x7a5236),conc:hc(0xa2a29e),concD:hc(0x7f7f7b),dark:hc(0x2b2f36),clad:hc(0xc4c8cc),cladD:hc(0xa9aeb3),steel:hc(0xbfc6cc),steelD:hc(0x8f969c),white:hc(0xf2f3f3),under:hc(0x7f858b),
+  glass:hc(0x2a3440),apron:hc(0x6d6f72),gate:hc(0x3b3f45),lampOff:hc(0xffffff)};return STPC;}
+var STA0=59,STB0=41,STRC=10,STBE=-40,STNR=22,STRD=.85,STRH=.42;
+function stpSamples(){var S=[],bs=STBE,be=STB0-STRC,n1=Math.ceil((be-bs)/4.5),i;
+  for(i=0;i<=n1;i++)S.push(['s',bs+(be-bs)*i/n1]);for(i=1;i<=6;i++)S.push(['c1',Math.PI-(Math.PI/2)*i/6]);
+  var as=-(STA0-STRC),ae=STA0-STRC,n3=Math.ceil((ae-as)/4.5);for(i=1;i<=n3;i++)S.push(['e',as+(ae-as)*i/n3]);
+  for(i=1;i<=6;i++)S.push(['c2',Math.PI/2-(Math.PI/2)*i/6]);for(i=1;i<=n1;i++)S.push(['n',be+(bs-be)*i/n1]);return S;}
+function stpAt(s,d){var t=s[0],v=s[1];if(t==='s')return[-(STA0+d),v,-1,0];if(t==='n')return[STA0+d,v,1,0];if(t==='e')return[v,STB0+d,0,1];
+  var ca=t==='c1'?-(STA0-STRC):(STA0-STRC),cb=STB0-STRC,r=STRC+d;return[ca+Math.cos(v)*r,cb+Math.sin(v)*r,Math.cos(v),Math.sin(v)];}
+function stpHash(a,b){var h=(Math.imul(a+11,73856093)^Math.imul(b+7,19349663))>>>0;return(h%1000)/1000;}
+function stpBuild(F,p,G){
+  var C=stpCols(),o=lmFrame(F,p.x,p.z,p.ux,p.uz),P=o.P,ux=p.ux,uz=p.uz,vx=-uz,vz=ux,Q=o.Q;
+  function N(na,nb,ny){return[ux*na+vx*nb,ny||0,uz*na+vz*nb];}
+  function hbox(a0,a1,b0,b1,y0,y1,c){o.box(Math.min(a0,a1),Math.max(a0,a1),Math.min(b0,b1),Math.max(b0,b1),y0,y1,c);}
+  /* un pilastro orientato lungo la normale (na,nb) */
+  function post(a,b,na,nb,w,dp,y0,y1,c){var ta=-nb,tb=na,h=w/2,k=dp/2,pts=[[-h,-k],[h,-k],[h,k],[-h,k]].map(function(q){return[a+ta*q[0]+na*q[1],b+tb*q[0]+nb*q[1]];});
+    for(var i=0;i<4;i++){var A=pts[i],B=pts[(i+1)%4],ma=(A[0]+B[0])/2-a,mb=(A[1]+B[1])/2-b,l=Math.hypot(ma,mb)||1;Q([P(A[0],A[1],y0),P(B[0],B[1],y0),P(B[0],B[1],y1),P(A[0],A[1],y1)],N(ma/l,mb/l),c);}
+    Q([P(pts[0][0],pts[0][1],y1),P(pts[1][0],pts[1][1],y1),P(pts[2][0],pts[2][1],y1),P(pts[3][0],pts[3][1],y1)],o.UP,c);}
+  /* un'asta tra due punti qualsiasi (diagonali dei tralicci), sezione piatta di larghezza w */
+  function rod(A,B,w,c){var dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],L=Math.hypot(dx,dy,dz)||1,sx=-dz/L,sz=dx/L,sl=Math.hypot(sx,sz);if(sl<.01){sx=1;sz=0;sl=1;}sx*=w/2/sl;sz*=w/2/sl;
+    Q([[A[0]-sx,A[1],A[2]-sz],[A[0]+sx,A[1],A[2]+sz],[B[0]+sx,B[1],B[2]+sz],[B[0]-sx,B[1],B[2]-sz]],[0,1,0],c);
+    var ny=w/2;Q([[A[0],A[1]-ny,A[2]],[A[0],A[1]+ny,A[2]],[B[0],B[1]+ny,B[2]],[B[0],B[1]-ny,B[2]]],[sx/(w/2),0,sz/(w/2)],c);}
+  /* quote: il campo in piano sul punto più alto del terreno sotto il prato, la base scende fino al punto più basso */
+  var top=-1e9,bot=1e9,a,b,i,k;for(a=-60;a<=60;a+=10)for(b=-40;b<=40;b+=10){var q=P(a,b,0);top=Math.max(top,terrH(q[0],q[2]));}
+  for(a=-95;a<=95;a+=15)for(b=-85;b<=75;b+=15){var q2=P(a,b,0);bot=Math.min(bot,terrH(q2[0],q2[2]));}
+  var yb=top+.12+p.dy,y0=Math.min(bot,yb)-2.5;STP.p=p;STP.yb=yb;
+  /* piazzale di servizio intorno, il prato a strisce, le linee */
+  var S=stpSamples(),dT=STNR*STRD,dF=dT+3.6,yR=yb+16.5;
+  hbox(-96,96,-84,78,y0,yb-.05,C.apron);
+  for(i=0;i<24;i++){var a0=-STA0+i*2*STA0/24,a1=a0+2*STA0/24;Q([P(a0,STBE-1,yb),P(a1,STBE-1,yb),P(a1,STB0,yb),P(a0,STB0,yb)],o.UP,i%2?C.grassA:C.grassB);}
+  Q([P(-STA0,STBE-1,yb),P(STA0,STBE-1,yb),P(STA0,STBE-1.2,yb),P(-STA0,STBE-1.2,yb)],o.UP,C.grassA);
+  var yl=yb+.025,LW=.12;function ln(a0,b0,a1,b1){var da=a1-a0,db=b1-b0,l=Math.hypot(da,db)||1,na=-db/l*LW/2,nb=da/l*LW/2;Q([P(a0+na,b0+nb,yl),P(a1+na,b1+nb,yl),P(a1-na,b1-nb,yl),P(a0-na,b0-nb,yl)],o.UP,C.line);}
+  function arc(ca,cb,r,t0,t1,n){for(var j=0;j<n;j++){var u0=t0+(t1-t0)*j/n,u1=t0+(t1-t0)*(j+1)/n;ln(ca+Math.cos(u0)*r,cb+Math.sin(u0)*r,ca+Math.cos(u1)*r,cb+Math.sin(u1)*r);}}
+  var HL=52.5,HW=34;ln(-HL,-HW,HL,-HW);ln(-HL,HW,HL,HW);ln(-HL,-HW,-HL,HW);ln(HL,-HW,HL,HW);ln(0,-HW,0,HW);arc(0,0,9.15,0,Math.PI*2,28);arc(0,0,.18,0,Math.PI*2,6);
+  [-1,1].forEach(function(s){var g=s*HL;ln(g,-20.16,g-s*16.5,-20.16);ln(g,20.16,g-s*16.5,20.16);ln(g-s*16.5,-20.16,g-s*16.5,20.16);
+    ln(g,-9.16,g-s*5.5,-9.16);ln(g,9.16,g-s*5.5,9.16);ln(g-s*5.5,-9.16,g-s*5.5,9.16);arc(g-s*11,0,.15,0,Math.PI*2,6);
+    var c0=s>0?Math.PI-.93:-.93,c1=s>0?Math.PI+.93:.93;arc(g-s*11,0,9.15,c0,c1,10);
+    /* le porte: pali, traversa, telaio dietro */
+    var pw=.12;hbox(g-pw/2,g+pw/2,-3.66-pw,-3.66,yb,yb+2.44,C.white);hbox(g-pw/2,g+pw/2,3.66,3.66+pw,yb,yb+2.44,C.white);hbox(g-pw/2,g+pw/2,-3.66-pw,3.66+pw,yb+2.44,yb+2.44+pw,C.white);
+    hbox(g+s*1.8-.04,g+s*1.8+.04,-3.7,3.7,yb,yb+.08,C.white);});
+  /* reti delle porte: velo bianco trasparente */
+  var nm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false});
+  [-1,1].forEach(function(s){var g=s*HL,gb=new THREE.BufferGeometry(),V=[],add=function(A,B,C2,D){V.push.apply(V,A.concat(B,C2,A,C2,D));};
+    add(P(g,-3.66,yb+2.44),P(g+s*1.8,-3.66,yb+1.2),P(g+s*1.8,3.66,yb+1.2),P(g,3.66,yb+2.44));add(P(g+s*1.8,-3.66,yb+1.2),P(g+s*1.8,-3.66,yb),P(g+s*1.8,3.66,yb),P(g+s*1.8,3.66,yb+1.2));
+    add(P(g,-3.66,yb),P(g+s*1.8,-3.66,yb),P(g+s*1.8,-3.66,yb+1.2),P(g,-3.66,yb+2.44));add(P(g,3.66,yb),P(g+s*1.8,3.66,yb),P(g+s*1.8,3.66,yb+1.2),P(g,3.66,yb+2.44));
+    gb.setAttribute('position',new THREE.Float32BufferAttribute(V,3));var m=new THREE.Mesh(gb,nm);m.raycast=function(){};G.push(m);});
+  /* ---------- l'anello a U: curva Sud, tribuna Est, curva Nord ---------- */
+  var ospA=-STA0;   /* settore ospiti: angolo della curva Sud verso la Main Stand */
+  for(i=0;i+1<S.length;i++){var A=stpAt(S[i],0),B=stpAt(S[i+1],0);Q([P(A[0],A[1],yb),P(B[0],B[1],yb),P(B[0],B[1],yb+1.1),P(A[0],A[1],yb+1.1)],N(-(A[2]+B[2])/2,-(A[3]+B[3])/2),C.dark);}
+  var yr0=yb+1.25;
+  for(k=0;k<STNR;k++){var d0=k*STRD,d1=d0+STRD,yt=yr0+k*STRH;
+    for(i=0;i+1<S.length;i++){var A2=stpAt(S[i],d0),B2=stpAt(S[i+1],d0),A3=stpAt(S[i],d1),B3=stpAt(S[i+1],d1),ais=(i%7===3);
+      var h=stpHash(k,i),osp=(S[i][0]==='s'&&S[i][1]<-18),c=ais?C.conc:osp?(h<.5?C.conc:C.concD):(h<.13?C.blu:h<.2?C.bluM:(h<.6?C.yel:C.yelD));
+      Q([P(A2[0],A2[1],yt),P(B2[0],B2[1],yt),P(B3[0],B3[1],yt),P(A3[0],A3[1],yt)],o.UP,c);
+      Q([P(A2[0],A2[1],yt-STRH),P(B2[0],B2[1],yt-STRH),P(B2[0],B2[1],yt),P(A2[0],A2[1],yt)],N(-(A2[2]+B2[2])/2,-(A2[3]+B2[3])/2),C.concD);}}
+  var yTop=yr0+(STNR-1)*STRH;
+  for(i=0;i+1<S.length;i++){var A4=stpAt(S[i],dT),B4=stpAt(S[i+1],dT),nI=N(-(A4[2]+B4[2])/2,-(A4[3]+B4[3])/2),nO=N((A4[2]+B4[2])/2,(A4[3]+B4[3])/2);
+    Q([P(A4[0],A4[1],yTop),P(B4[0],B4[1],yTop),P(B4[0],B4[1],yR),P(A4[0],A4[1],yR)],nI,C.cladD);   /* muro in cima agli spalti */
+    var Ar=stpAt(S[i],-2.6),Br=stpAt(S[i+1],-2.6),Af=stpAt(S[i],dF),Bf=stpAt(S[i+1],dF);
+    Q([P(Ar[0],Ar[1],yR+.6),P(Br[0],Br[1],yR+.6),P(Bf[0],Bf[1],yR+.6),P(Af[0],Af[1],yR+.6)],o.UP,C.white);   /* tetto bianco */
+    Q([P(Ar[0],Ar[1],yR),P(Br[0],Br[1],yR),P(Bf[0],Bf[1],yR),P(Af[0],Af[1],yR)],[0,-1,0],C.under);
+    Q([P(Ar[0],Ar[1],yR),P(Br[0],Br[1],yR),P(Br[0],Br[1],yR+.6),P(Ar[0],Ar[1],yR+.6)],nI,C.white);
+    Q([P(Af[0],Af[1],y0),P(Bf[0],Bf[1],y0),P(Bf[0],Bf[1],yR+.6),P(Af[0],Af[1],yR+.6)],nO,i%2?C.clad:C.cladD);   /* facciata grigia */
+    var Ag=stpAt(S[i],dF+.06),Bg=stpAt(S[i+1],dF+.06);if(i%4===1){var ga=.25,gb2=.75;Q([P(Ag[0]+(Bg[0]-Ag[0])*ga,Ag[1]+(Bg[1]-Ag[1])*ga,yb),P(Ag[0]+(Bg[0]-Ag[0])*gb2,Ag[1]+(Bg[1]-Ag[1])*gb2,yb),P(Ag[0]+(Bg[0]-Ag[0])*gb2,Ag[1]+(Bg[1]-Ag[1])*gb2,yb+3.4),P(Ag[0]+(Bg[0]-Ag[0])*ga,Ag[1]+(Bg[1]-Ag[1])*ga,yb+3.4)],nO,C.gate);}
+    /* telaio d'acciaio zincato a vista: pilastri e croci di sant'Andrea nella fascia alta */
+    var Ac=stpAt(S[i],dF+.5),Bc=stpAt(S[i+1],dF+.5);
+    if(i%2===0)post(Ac[0],Ac[1],Ac[2],Ac[3],.55,.7,y0,yR+.9,C.steel);
+    var lo=yR-4.2,hi=yR-.3;rod(P(Ac[0],Ac[1],lo),P(Bc[0],Bc[1],hi),.22,C.steelD);rod(P(Ac[0],Ac[1],hi),P(Bc[0],Bc[1],lo),.22,C.steelD);
+    rod(P(Ac[0],Ac[1],yb+5.2),P(Bc[0],Bc[1],yb+5.2),.3,C.steel);}
+  /* le testate delle curve verso la Main Stand */
+  [S[0],S[S.length-1]].forEach(function(s,j){var nb=-1;for(k=0;k<STNR;k++){var d0=k*STRD,d1=d0+STRD,yt=yr0+k*STRH,A5=stpAt(s,d0),B5=stpAt(s,d1);Q([P(A5[0],A5[1],yb),P(B5[0],B5[1],yb),P(B5[0],B5[1],yt),P(A5[0],A5[1],yt)],N(0,nb),C.cladD);}
+    var A6=stpAt(s,dT),B6=stpAt(s,dF);Q([P(A6[0],A6[1],y0),P(B6[0],B6[1],y0),P(B6[0],B6[1],yR+.6),P(A6[0],A6[1],yR+.6)],N(0,nb),C.clad);
+    var A7=stpAt(s,0);Q([P(A7[0],A7[1],yTop),P(A6[0],A6[1],yTop),P(A6[0],A6[1],yR+.6),P(A7[0],A7[1],yR+.6)],N(0,nb),C.cladD);});
+  /* ---------- la Main Stand: due anelli blu, palchi, tetto a traliccio ---------- */
+  var MA=50,mb0=-STB0;
+  hbox(-MA,MA,mb0,mb0-.01,yb,yb+1.1,C.dark);
+  for(k=0;k<14;k++){var bb0=mb0-k*STRD,bb1=bb0-STRD,y1=yb+1.2+k*.45;
+    for(a=-MA;a<MA-.01;a+=4){var aa=Math.abs(a+2),cc=aa<6?C.brown:aa<20?C.bluL:C.bluM;if((Math.round((a+MA)/4))%6===3)cc=C.conc;Q([P(a,bb0,y1),P(a+4,bb0,y1),P(a+4,bb1,y1),P(a,bb1,y1)],o.UP,cc);}
+    Q([P(-MA,bb0,y1-.45),P(MA,bb0,y1-.45),P(MA,bb0,y1),P(-MA,bb0,y1)],N(0,1),C.concD);
+    [-1,1].forEach(function(s){Q([P(s*MA,bb0,yb),P(s*MA,bb1,yb),P(s*MA,bb1,y1),P(s*MA,bb0,y1)],N(s,0),C.cladD);});}
+  var bV=mb0-14*STRD,yV=yb+1.2+13*.45;
+  hbox(-MA,MA,bV,bV-3.2,yb,yV+.3,C.conc);hbox(-MA,MA,bV-3.2,bV-3.3,yV+.3,yV+2.9,C.glass);hbox(-MA,MA,bV-.1,bV-3.3,yV+2.9,yV+3.4,C.concD);   /* i palchi vetrati */
+  var bu0=bV-3.3;
+  for(k=0;k<16;k++){var cb0=bu0-k*STRD,cb1=cb0-STRD,y2=yV+3.9+k*.5;
+    for(a=-MA;a<MA-.01;a+=4){var c2=((Math.round((a+MA)/4))%6===3)?C.conc:(stpHash(k,a|0)<.1?C.blu:C.bluD);Q([P(a,cb0,y2),P(a+4,cb0,y2),P(a+4,cb1,y2),P(a,cb1,y2)],o.UP,c2);}
+    Q([P(-MA,cb0,y2-.5),P(MA,cb0,y2-.5),P(MA,cb0,y2),P(-MA,cb0,y2)],N(0,1),C.concD);
+    [-1,1].forEach(function(s){Q([P(s*MA,cb0,yb),P(s*MA,cb1,yb),P(s*MA,cb1,y2),P(s*MA,cb0,y2)],N(s,0),C.cladD);});}
+  var bBk=bu0-16*STRD,yBk=yV+3.9+15*.5,yMR=yb+25;
+  hbox(-MA-2,MA+2,bBk,bBk-6.5,y0,yBk+3.5,C.clad);hbox(-MA-2.05,MA+2.05,bBk-1,bBk-6.55,yb+3,yb+5.2,C.glass);hbox(-MA-2.05,MA+2.05,bBk-1,bBk-6.55,yb+9,yb+10.6,C.glass);
+  [-1,1].forEach(function(s){hbox(s*MA,s*(MA+2),mb0,bBk,y0,yb+1.1,C.clad);});
+  /* il nome sulla facciata verso viale Olimpia */
+  try{var tx=rpTex('stirpe-nome',1024,96,function(x,w,h){x.fillStyle='#c4c8cc';x.fillRect(0,0,w,h);x.fillStyle='#1d3b80';x.font='900 64px Arial,Helvetica,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('STADIO BENITO STIRPE',w/2,h*.54,w*.96);});
+    var bf=bBk-6.6;rpQuadTex(G,[P(30,bf,yb+12.5),P(-30,bf,yb+12.5),P(-30,bf,yb+18.1),P(30,bf,yb+18.1)],N(0,-1),tx);}catch(e){}
+  /* il tetto piano a traliccio e le due grandi travi reticolari */
+  var rb0=-35,rb1=bBk-5.5,rA=MA+5;
+  Q([P(-rA,rb0,yMR+.5),P(rA,rb0,yMR+.5),P(rA,rb1,yMR+.5),P(-rA,rb1,yMR+.5)],o.UP,C.steel);Q([P(-rA,rb0,yMR),P(rA,rb0,yMR),P(rA,rb1,yMR),P(-rA,rb1,yMR)],[0,-1,0],C.under);
+  Q([P(-rA,rb0,yMR-.9),P(rA,rb0,yMR-.9),P(rA,rb0,yMR+.5),P(-rA,rb0,yMR+.5)],N(0,1),C.white);
+  for(a=-rA;a<=rA+.01;a+=5)hbox(a-.18,a+.18,rb0,rb1,yMR+.5,yMR+1.1,C.steelD);
+  for(b=rb0;b>=rb1-.01;b-=4.7)hbox(-rA,rA,b-.15,b+.15,yMR+.5,yMR+1,C.steelD);
+  [rb0-9,rb1+9].forEach(function(bt){var yT=yMR+5.5;hbox(-rA-3,rA+3,bt-.3,bt+.3,yT,yT+.6,C.steel);hbox(-rA-3,rA+3,bt-.3,bt+.3,yMR+.5,yMR+1.1,C.steel);
+    for(a=-rA-3;a<rA+3-.01;a+=5){rod(P(a,bt,yMR+1.1),P(a+2.5,bt,yT),.32,C.steelD);rod(P(a+2.5,bt,yT),P(a+5,bt,yMR+1.1),.32,C.steelD);}});
+  /* i portali alle due estremità che reggono le travi */
+  function lattice(ca,cb,w,y1,y2){var h=w/2,cs=[[-h,-h],[h,-h],[h,h],[-h,h]];cs.forEach(function(q){hbox(ca+q[0]-.18,ca+q[0]+.18,cb+q[1]-.18,cb+q[1]+.18,y1,y2,C.steel);});
+    for(var yy=y1;yy<y2-.01;yy+=3){var yn=Math.min(y2,yy+3);for(var f=0;f<4;f++){var A8=cs[f],B8=cs[(f+1)%4];rod(P(ca+A8[0],cb+A8[1],yy),P(ca+B8[0],cb+B8[1],yn),.2,C.steelD);hbox(Math.min(ca+A8[0],ca+B8[0])-.1,Math.max(ca+A8[0],ca+B8[0])+.1,Math.min(cb+A8[1],cb+B8[1])-.1,Math.max(cb+A8[1],cb+B8[1])+.1,yn-.15,yn+.15,C.steel);}}}
+  [-1,1].forEach(function(s){lattice(s*(rA+3),rb0-9,2.6,y0,yMR+6.2);lattice(s*(rA+3),rb1+9,2.6,y0,yMR+6.2);});
+  /* ---------- le quattro torri faro ---------- */
+  var TW=[[78,57],[-78,57],[62,-47],[-62,-47]],LG=new GB();STP.lampPos=[];
+  TW.forEach(function(t){var ca=t[0],cb=t[1],H=yb+44;lattice(ca,cb,2.4,y0,H);
+    var fa=-ca,fb=-cb,fl=Math.hypot(fa,fb);fa/=fl;fb/=fl;var ra=-fb,rbb=fa,pc=[ca+fa*1.6,cb+fb*1.6],W2=4.6,H2=3.4,yc=H+3.2;
+    function pp(s,t2,e){return P(pc[0]+ra*s+fa*e,pc[1]+rbb*s+fb*e,yc+t2);}
+    Q([pp(-W2,-H2,-.3),pp(W2,-H2,-.3),pp(W2,H2,-.3),pp(-W2,H2,-.3)],N(-fa,-fb),C.steelD);
+    hbox(ca-.3,ca+.3,cb-.3,cb+.3,H,yc,C.steel);
+    for(var r=0;r<4;r++)for(var cI=0;cI<6;cI++){var s0=-W2+.35+cI*(2*W2-.7)/6,s1=s0+(2*W2-.7)/6-.25,t0=-H2+.3+r*(2*H2-.6)/4,t1=t0+(2*H2-.6)/4-.25,e=.05;
+      LG.quad([pp(s0,t0,e),pp(s1,t0,e),pp(s1,t1,e),pp(s0,t1,e)],N(fa,fb,-.35),N4,C.lampOff);}
+    STP.lampPos.push(P(pc[0]+fa*.6,pc[1]+fb*.6,yc));});
+  var lm=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});lm.color.setRGB(.35,.36,.38);var L=LG.mesh(lm);L.raycast=function(){};G.push(L);STP.lamp=lm;
+  /* alone dei fari sul prato, di notte */
+  var gg=new THREE.BufferGeometry(),gv=[].concat(P(-STA0,STBE,yb+.06),P(STA0,STBE,yb+.06),P(STA0,STB0,yb+.06),P(-STA0,STBE,yb+.06),P(STA0,STB0,yb+.06),P(-STA0,STB0,yb+.06));
+  gg.setAttribute('position',new THREE.Float32BufferAttribute(gv,3));var gm=new THREE.MeshBasicMaterial({color:0xfff6e0,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  var GL=new THREE.Mesh(gg,gm);GL.visible=false;GL.raycast=function(){};G.push(GL);STP.glow=GL;
+  /* ---------- i tifosi: un puntino per seggiolino occupato ---------- */
+  var NC=7200,pos=new Float32Array(NC*3),col=new Float32Array(NC*3),base=new Float32Array(NC),ph=new Float32Array(NC),rr=ferRnd(1907),cY=new THREE.Color(0xf6c600),cB=new THREE.Color(0x1f4fc0),cW=new THREE.Color(0xf4f4f4),cR=new THREE.Color(0xd83a2e),cK=new THREE.Color(0x2a2a2a);
+  for(var n=0;n<NC;n++){var X,Y,Z,cc3,qq;
+    if(n<5000){k=Math.floor(rr()*STNR);i=Math.floor(rr()*(S.length-1));var f=rr(),dd=k*STRD+.45,Aq=stpAt(S[i],dd),Bq=stpAt(S[i+1],dd);qq=P(Aq[0]+(Bq[0]-Aq[0])*f,Aq[1]+(Bq[1]-Aq[1])*f,yr0+k*STRH+.55);
+      var osp2=(S[i][0]==='s'&&S[i][1]<-18);cc3=osp2?(rr()<.6?cR:cW):(rr()<.55?cY:rr()<.7?cB:rr()<.5?cW:cK);}
+    else if(n<6300){k=Math.floor(rr()*14);qq=P(-MA+rr()*2*MA,mb0-k*STRD-.45,yb+1.2+k*.45+.55);cc3=rr()<.4?cY:rr()<.6?cB:rr()<.5?cW:cK;}
+    else{k=Math.floor(rr()*16);qq=P(-MA+rr()*2*MA,bu0-k*STRD-.45,yV+3.9+k*.5+.55);cc3=rr()<.4?cY:rr()<.6?cB:rr()<.5?cW:cK;}
+    pos[n*3]=qq[0];pos[n*3+1]=qq[1];pos[n*3+2]=qq[2];base[n]=qq[1];ph[n]=rr()*6.28;col[n*3]=cc3.r;col[n*3+1]=cc3.g;col[n*3+2]=cc3.b;}
+  var cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.BufferAttribute(pos,3));cg.setAttribute('color',new THREE.BufferAttribute(col,3));
+  var CR=new THREE.Points(cg,new THREE.PointsMaterial({size:.62,vertexColors:true,sizeAttenuation:true}));CR.frustumCulled=false;CR.visible=false;CR.raycast=function(){};G.push(CR);STP.crowd=CR;STP.cBase=base;STP.cPh=ph;
+  /* ostacoli: l'anello, la Main Stand, le torri */
+  var O=[[-(STA0+dF/2),(STBE+STB0+dF)/2,dF/2,(STB0+dF-STBE)/2],[STA0+dF/2,(STBE+STB0+dF)/2,dF/2,(STB0+dF-STBE)/2],[0,STB0+dF/2,STA0,dF/2],[0,(mb0+bBk-6.5)/2,MA+2,(mb0-bBk+6.5)/2]];
+  TW.forEach(function(t){O.push([t[0],t[1],1.6,1.6]);});[-1,1].forEach(function(s){O.push([s*(rA+3),rb0-9,1.6,1.6]);O.push([s*(rA+3),rb1+9,1.6,1.6]);});
+  return O;}
+/* ---------- la partita: tifosi, fari, cori, trombe e gol ---------- */
+function stpMatch(){var d=new Date(),h=d.getHours()+d.getMinutes()/60;return h>=10&&h<23.5;}   /* per ora: ogni giorno dalle 10 alle 23:30 */
+function stpNoise(){var A=STP.au;if(A.buf)return A.buf;var len=AC.sampleRate*3,b=AC.createBuffer(1,len,AC.sampleRate),c=b.getChannelData(0),l=0;for(var i=0;i<len;i++){var w=Math.random()*2-1;l=(l+.02*w)/1.02;c[i]=w*.6+l*3;}A.buf=b;return b;}
+function stpAudioOn(){
+  if(STP.au||!AC||!au||!opts.snd)return;
+  try{var A=STP.au={};var lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2000;var out=AC.createGain();out.gain.value=0;lp.connect(out);out.connect(au.master);A.lp=lp;A.out=out;
+    var ev=AC.createGain();ev.gain.value=1;ev.connect(lp);A.ev=ev;A.srcs=[];var buf=stpNoise();
+    var cr=AC.createGain();cr.gain.value=.55;cr.connect(lp);A.cr=cr;
+    [[300,.8,.21],[650,1.1,.33],[1200,1.5,.47],[2400,2,.13]].forEach(function(q,i){var s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.playbackRate.value=.85+i*.09;
+      var bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=q[0];bp.Q.value=q[1];var am=AC.createGain();am.gain.value=.4;
+      var l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=q[2];lg.gain.value=.16;l.connect(lg);lg.connect(am.gain);s.connect(bp);bp.connect(am);am.connect(cr);s.start();l.start();A.srcs.push(s,l);});
+  }catch(e){STP.au=null;}}
+function stpAudioOff(){var A=STP.au;if(!A)return;STP.au=null;try{A.out.gain.setTargetAtTime(0,AC.currentTime,.4);setTimeout(function(){A.srcs.forEach(function(s){try{s.stop();}catch(e){}});A.out.disconnect();},2000);}catch(e){}}
+function stpBurst(t,dur,f,q,vol,type){var A=STP.au,s=AC.createBufferSource();s.buffer=stpNoise();s.playbackRate.value=.9+Math.random()*.2;var bp=AC.createBiquadFilter();bp.type=type||'bandpass';bp.frequency.value=f;bp.Q.value=q;
+  var g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.02,dur*.2));g.gain.exponentialRampToValueAtTime(.0005,t+dur);s.connect(bp);bp.connect(g);g.connect(A.ev);s.start(t,Math.random()*2);s.stop(t+dur+.05);}
+function stpVowel(t,dur,f1,f2,vol){stpBurst(t,dur,f1,7,vol);stpBurst(t,dur,f2,9,vol*.6);stpBurst(t,dur,f1*.5,3,vol*.5);}
+function stpDrum(t,vol){var A=STP.au,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(48,t+.25);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0005,t+.35);o.connect(g);g.connect(A.ev);o.start(t);o.stop(t+.4);}
+function stpHorn(t,pat,vol){var A=STP.au,tt=t;pat.forEach(function(d,i){if(i%2){tt+=d;return;}[311,370,466].forEach(function(f,j){var o=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();o.type='sawtooth';o.frequency.value=f*(1+(Math.random()-.5)*.01);
+    var vb=AC.createOscillator(),vg=AC.createGain();vb.frequency.value=5.5;vg.gain.value=f*.006;vb.connect(vg);vg.connect(o.frequency);lp.type='lowpass';lp.frequency.value=2600;
+    g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(vol*(j?.6:1),tt+.04);g.gain.setValueAtTime(vol*(j?.6:1),tt+d-.05);g.gain.linearRampToValueAtTime(0,tt+d);o.connect(lp);lp.connect(g);g.connect(A.ev);o.start(tt);vb.start(tt);o.stop(tt+d+.05);vb.stop(tt+d+.05);});tt+=d;});}
+function stpChant(t){   /* «Fro-si-no-ne!» battuto dalla curva, con le mani e il tamburo */
+  var V=[[500,900],[300,2300],[480,850],[450,1900]];for(var r=0;r<4;r++){var t0=t+r*2.4;V.forEach(function(v,i){stpVowel(t0+i*.3,i===3?.42:.22,v[0],v[1],.5);});
+    [1.5,1.75,2.0].forEach(function(c){stpBurst(t0+c,.07,2200,.7,.9,'highpass');});stpDrum(t0,.9);stpDrum(t0+.6,.7);stpDrum(t0+1.5,.8);}
+  STP.jump=Math.max(STP.jump,.6);}
+function stpGoal(t){var A=STP.au;var s=AC.createBufferSource();s.buffer=stpNoise();s.loop=true;var bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=800;bp.Q.value=.45;var g=AC.createGain();
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(2.2,t+.5);g.gain.setValueAtTime(2.2,t+2.5);g.gain.exponentialRampToValueAtTime(.001,t+9);s.connect(bp);bp.connect(g);g.connect(A.ev);s.start(t);s.stop(t+9.2);
+  stpHorn(t+.6,[.35,.12,.35,.12,1.4],.16);stpHorn(t+3.4,[.25,.1,.25,.1,.25,.1,1.2],.14);stpChant(t+5);STP.jump=1.6;}
+function stpTick(dt){
+  var p=STP.p;if(!p||world!=='net'){if(STP.au)stpAudioOff();return;}
+  var me=(typeof PW!=='undefined'&&PW.on)?PW:car,d=Math.hypot(me.x-p.x,me.z-p.z),on=stpMatch(),dk=LGT.dark||0;
+  if(STP.crowd)STP.crowd.visible=on;var lit=on&&dk>.2;
+  if(STP.lamp){var tgt=lit?1.6:.35;STP.lamp.color.setRGB(tgt,tgt,tgt*.95);}if(STP.glow)STP.glow.visible=lit;
+  /* il pubblico salta ai cori e ai gol */
+  STP.t+=dt;STP.jump=Math.max(.06,STP.jump-dt*.35);
+  if(on&&STP.crowd&&d<900){var a=STP.crowd.geometry.attributes.position,ar=a.array,B=STP.cBase,Ph=STP.cPh,amp=STP.jump*.32,w=STP.t*7;for(var i=0;i<B.length;i++)ar[i*3+1]=B[i]+Math.max(0,Math.sin(w+Ph[i]))*amp;a.needsUpdate=true;}
+  /* l'audio */
+  if(!on||d>1700||!opts.snd){if(STP.au)stpAudioOff();return;}
+  if(!STP.au){if(d<1500)stpAudioOn();if(!STP.au)return;}
+  var A=STP.au,k=Math.max(0,1-d/1500),vol=.75*k*k*(STP.inside?1:1);try{A.out.gain.setTargetAtTime(vol,AC.currentTime,.3);A.lp.frequency.setTargetAtTime(500+7000*k*k*k,AC.currentTime,.3);}catch(e){}
+  if(d<700&&!STP.said){STP.said=1;try{say('🏟️ Allo Stadio Benito Stirpe c’è la partita: senti la curva?','good',4500);}catch(e){}}
+  STP.nextChant-=dt;STP.nextGoal-=dt;STP.nextHorn-=dt;var t=AC.currentTime+.05+d/343;
+  if(STP.nextChant<=0){STP.nextChant=18+Math.random()*22;stpChant(t);}
+  if(STP.nextHorn<=0){STP.nextHorn=9+Math.random()*16;stpHorn(t,Math.random()<.5?[.3,.12,.3,.12,1.1]:[.6,.2,.6],.12);}
+  if(STP.nextGoal<=0){STP.nextGoal=120+Math.random()*240;stpGoal(t);if(d<900){try{say('⚽ GOL del Frosinone! Lo Stirpe esplode!','good',4000);}catch(e){}}}}
+var stpTr0=trSync;trSync=function(dt){stpTr0(dt);try{stpTick(dt);}catch(e){if(!STP.err){STP.err=1;console.error(e);}}};
+/* ===== FINE STADIO ===== */
 var RC={yel:hc(0xe6cd92),yelD:hc(0xd5b879),cream:hc(0xefe6cf),creamD:hc(0xdcd2b8),stone:hc(0xcfc8b6),stoneD:hc(0xb4ad9c),wood:hc(0x5b4434),woodD:hc(0x3e2e24),
   peach:hc(0xeab98a),peachD:hc(0xd9a676),white:hc(0xeeece6),whiteD:hc(0xd8d6cf),grey:hc(0x9c9b96),roof:hc(0xa65a3e),roofD:hc(0x8c4a35),glass:hc(0x2f3740),
   bronze:hc(0x5f5a3e),grass:hc(0x5f7f3a),grassD:hc(0x4f6e30),iron:hc(0x2b2b2b),asph:hc(0x55565a),lamp:hc(0x6d7173),leaf:[hc(0x3f6b2e),hc(0x4a7a33),hc(0x37602a),hc(0x557f38)],bark:hc(0x5a4a3c)};
