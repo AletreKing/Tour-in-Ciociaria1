@@ -6066,7 +6066,7 @@ function walkTick(dt){
   var t=WALK.t,fw=inp.gas||inp.kbGas,bk=inp.brake||inp.kbBrake,v=0;
   if(WALK.auto&&bk){WALK.auto=0;walkDraw();}
   if(WALK.auto)v=1.35*WALKM[WALK.auto];else if(fw)v=1.5;else if(bk)v=-1.1;
-  if(inp.kbL)look.yaw=clamp(look.yaw-dt*1.5,-2.9,2.9);if(inp.kbR)look.yaw=clamp(look.yaw+dt*1.5,-2.9,2.9);
+  if(inp.kbL)look.yaw=clamp(look.yaw+dt*1.5,-2.9,2.9);if(inp.kbR)look.yaw=clamp(look.yaw-dt*1.5,-2.9,2.9);
   WALK.v=v;var s0=WALK.s;WALK.s=clamp(WALK.s+v*dt,0,t.len);if(WALK.s===s0)WALK.v=0;
   walkPlace(dt,false);
   if(WALK.v){WALK.ph+=dt*Math.abs(WALK.v)*4.2;WALK.step-=dt*Math.abs(WALK.v);if(WALK.step<=0){WALK.step=.78;walkStepSnd(WALKM[WALK.auto]||1);}}
@@ -6217,7 +6217,7 @@ function walkCam(dt){
 }
 function walkFrame(dt){
   gameT+=dt;
-  if(WALK.on){var wt=footInput();if(wt&&!inp.kbL&&!inp.kbR)look.yaw=clamp(look.yaw+wt*dt*1.5,-2.9,2.9);walkTick(dt);}else{car.vx=car.vz=0;car.thr=0;}
+  if(WALK.on){var wt=footInput();if(wt&&!inp.kbL&&!inp.kbR)look.yaw=clamp(look.yaw-wt*dt*1.5,-2.9,2.9);walkTick(dt);}else{car.vx=car.vz=0;car.thr=0;}
   OX=car.x;OZ=car.z;
   skyTick(dt);natTick(dt);ntrTick(dt);nwTick(dt);if(sayT>0){sayT-=dt;if(sayT<=0)$('hint').hidden=true;}mapTick(dt);
   if(WALK.on&&WALK.pg){var k=WALK.park;WALK.pg.position.set(k.x-OX,k.y,k.z-OZ);}
@@ -6801,7 +6801,7 @@ function drnStop(){
 function drnTick(dt){
   gameT+=dt;var K=DRN.keys,f=(K.arrowup||K.w||K.pfw?1:0)-(K.arrowdown||K.s||K.pbk?1:0),tr=(K.arrowright||K.d||K.prt?1:0)-(K.arrowleft||K.a||K.plt?1:0),up=(K.pageup||K.e||K.pup?1:0)-(K.pagedown||K.q||K.pdn?1:0);
   if(DRN.climb>0){var c=Math.min(DRN.climb,dt*8);DRN.agl+=c;DRN.climb-=c;}
-  DRN.yaw+=tr*dt*1.2;var sp=Math.min(45,(8+DRN.agl*.35)*(K.shift?2:1)),sy=Math.sin(DRN.yaw),cy=Math.cos(DRN.yaw);
+  DRN.yaw-=tr*dt*1.2;var sp=Math.min(45,(8+DRN.agl*.35)*(K.shift?2:1)),sy=Math.sin(DRN.yaw),cy=Math.cos(DRN.yaw);
   var nx=DRN.x+sy*f*sp*dt,nz=DRN.z+cy*f*sp*dt,dh=Math.hypot(nx-DRN.home.x,nz-DRN.home.z);
   if(dh>DRN.R){var k=DRN.R/dh;nx=DRN.home.x+(nx-DRN.home.x)*k;nz=DRN.home.z+(nz-DRN.home.z)*k;if(!DRN.warn){DRN.warn=1;say('Segnale al limite: il drone non si allontana più di 3 km','warn',2600);}}else DRN.warn=0;
   DRN.x=nx;DRN.z=nz;if(up)DRN.agl=clamp(DRN.agl*(1+up*dt*.9)+up*dt*4,4,400);
@@ -9704,7 +9704,7 @@ function pwBarSync(){var b=$('pwBar');if(!b||!PW.on)return;var pp=$('pwPano');if
 function pwFrame(dt){
   gameT+=dt;
   var tr=footInput(),f=((inp.gas||inp.kbGas)?1:0)-((inp.brake||inp.kbBrake)?1:0);
-  PW.yaw+=tr*dt*1.9;
+  PW.yaw-=tr*dt*1.9;
   var v=f>0?1.45*PW.mult:f<0?-.9:0,nx=PW.x+Math.sin(PW.yaw)*v*dt,nz=PW.z+Math.cos(PW.yaw)*v*dt,w=v?pwMove(PW.x,PW.z,PW.y,nx,nz,.3):[PW.x,PW.z];
   if(!w){PW.stuck=(PW.stuck||0)+dt;w=PW.stuck>2.5?walkPush(nx,nz):[PW.x,PW.z];if(PW.stuck<.1)say('Qui c’è un muro','',1200);}else if(v)PW.stuck=0;   /* chiusi in trappola? dopo un po' si passa */
   if(wetAt(w[0],w[1],.3)&&!wetAt(PW.x,PW.z,.3)){w=[PW.x,PW.z];}   /* se si è già nell'acqua, si può sempre uscirne */
@@ -10328,7 +10328,7 @@ function caveBarSync(){var b=$('caveBar');if(!b)return;b.querySelectorAll('[data
 /* ---------- un passo nella grotta ---------- */
 function caveFrame(dt){
   gameT+=dt;if(sayT>0){sayT-=dt;if(sayT<=0)$('hint').hidden=true;}
-  var trn=footInput();if(trn)look.yaw=clamp(look.yaw+trn*dt*1.6,-2.9,2.9);
+  var trn=footInput();if(trn)look.yaw=clamp(look.yaw-trn*dt*1.6,-2.9,2.9);
   var f=((inp.gas||inp.kbGas)?1:0)-((inp.brake||inp.kbBrake)?1:0),A0=caveAt(CAVE.s),wet=isFinite(A0.wl)&&A0.sec!=='salone'&&A0.sec!=='lago',v=f>0?(wet?1.1:1.4)*CAVE.mult:f<0?-.9:0;
   CAVE.s=clamp(CAVE.s+v*dt,0,CAVE.P.len);CAVE.mv=v!==0;if(CAVE.s>=CAVE.P.len-1){caveStop(true);return;}
   if(CAVE.s<=0&&f<0){caveStop(false);return;}
@@ -10684,7 +10684,7 @@ function colBarSync(){var b=$('colBar');if(b)b.querySelectorAll('[data-cm]').for
 function colScare(){var n=0;COLL.bats.forEach(function(b){if(!b.userData.on){b.userData.on=true;b.userData.t=0;b.userData.s=COLL.s+5+Math.random()*20;n++;}});if(typeof caveChirp==='function')caveChirp(8,1);if(n)say('I pipistrelli si svegliano e volano via…','warn',2600);}
 function colFrame(dt){
   gameT+=dt;if(sayT>0){sayT-=dt;if(sayT<=0)$('hint').hidden=true;}
-  var trn=typeof footInput==='function'?footInput():0;if(trn)look.yaw=clamp(look.yaw+trn*dt*1.6,-2.9,2.9);
+  var trn=typeof footInput==='function'?footInput():0;if(trn)look.yaw=clamp(look.yaw-trn*dt*1.6,-2.9,2.9);
   var f=((inp.gas||inp.kbGas)?1:0)-((inp.brake||inp.kbBrake)?1:0),v=f>0?1.3*COLL.mult:f<0?-1:0;
   COLL.s=clamp(COLL.s+v*dt,0,COLL.P.len-3);COLL.mv=v!==0;if(COLL.s<=0&&f<0){colStop();return;}
   if(COLL.s>=COLL.P.len-3.05&&f>0&&!COLL.endSaid){COLL.endSaid=true;say('Qui la sala finisce: torna indietro con INDIETRO','',2600);}if(COLL.s<COLL.P.len-6)COLL.endSaid=false;
