@@ -2733,6 +2733,8 @@ function scMarker(p){
 function scDrop(id){var g=SC.markers[id];if(!g)return;scG.remove(g);g.children.forEach(function(n){if(n.isSprite){n.material.map.dispose();n.material.dispose();}});delete SC.markers[id];}
 function scRefresh(p){if(SC.markers[p.id]){scDrop(p.id);}}
 /* il nome del luogo sta due metri sopra la cosa più alta lì attorno (chiese, porte, rocce): prima a 12,5 m fissi poteva coprirla */
+/* le scritte (sprite) senza camera nel raggio facevano un errore a ogni fotogramma e l'auto restava ferma: si saltano */
+(function(){var r0=THREE.Sprite.prototype.raycast;THREE.Sprite.prototype.raycast=function(rc,out){if(!rc.camera)return;try{r0.call(this,rc,out);}catch(e){}};})();
 var scLyBudget=0,scLyRC=new THREE.Raycaster(),scLyV=new THREE.Vector3(),scLyD=new THREE.Vector3(0,-1,0);
 function scLyFit(p){var top=-1e9,R=[[0,0]];for(var k=0;k<8;k++){var a=k/8*Math.PI*2;R.push([Math.cos(a)*6,Math.sin(a)*6],[Math.cos(a)*12,Math.sin(a)*12]);}
   var T=[netG];if(typeof PLG!=='undefined')T.push(PLG);if(typeof PLG!=='undefined')PLG.position.set(-OX,0,-OZ);T.forEach(function(g){g.updateMatrixWorld(true);});
