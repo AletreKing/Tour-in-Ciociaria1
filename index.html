@@ -12962,6 +12962,66 @@ function arcDraw(){var c=$('arcCv'),x=c.getContext('2d'),G=ARC.G;x.imageSmoothin
     e.stopPropagation();arcOpen(Math.min(3,Math.max(1,ARC.cnt)));},true);
 })();
 /* ===== FINE SALA GIOCHI ===== */
+/* ================= BEFANA: nelle notti dal 2 al 6 gennaio, ogni tanto la Befana sulla scopa attraversa il disco della luna lasciando una scia di scintille
+   (link di prova: ?befana=1&luce=notte la fa passare subito, in qualunque giorno) ================= */
+var BEF={g:null,cd:25,t:0,dur:14,test:/[?&]befana=1/.test(String(location.search||'')),said:0};
+if(BEF.test)BEF.cd=6;
+function befTex(){if(BEF.tex)return BEF.tex;var c=document.createElement('canvas');c.width=256;c.height=128;var x=c.getContext('2d'),k='#0b0a16';
+  x.shadowColor='rgba(255,214,120,.95)';x.shadowBlur=7;x.fillStyle=k;x.strokeStyle=k;x.lineCap='round';x.lineJoin='round';
+  /* il manico della scopa, un po' in salita verso il davanti */
+  x.lineWidth=5;x.beginPath();x.moveTo(40,92);x.lineTo(236,70);x.stroke();
+  /* la saggina, a ventaglio dietro */
+  x.lineWidth=2.2;for(var i=0;i<14;i++){x.beginPath();x.moveTo(52,91);x.lineTo(6+i*1.5,74+i*3.4);x.stroke();}
+  x.beginPath();x.moveTo(52,86);x.lineTo(8,72);x.lineTo(6,118);x.lineTo(52,98);x.fill();
+  /* legacci della saggina */
+  x.lineWidth=3;x.beginPath();x.moveTo(50,84);x.lineTo(54,99);x.stroke();
+  /* la gonna lunga che scende dal manico, con le toppe */
+  x.beginPath();x.moveTo(110,84);x.quadraticCurveTo(100,104,112,120);x.lineTo(150,116);x.quadraticCurveTo(152,96,142,80);x.fill();
+  /* scarpe a punta */
+  x.beginPath();x.moveTo(140,114);x.lineTo(164,112);x.lineTo(150,120);x.fill();
+  /* busto piegato in avanti, braccia sul manico */
+  x.beginPath();x.moveTo(112,86);x.quadraticCurveTo(118,52,146,46);x.lineTo(160,58);x.quadraticCurveTo(150,72,146,82);x.fill();
+  x.lineWidth=7;x.beginPath();x.moveTo(146,58);x.quadraticCurveTo(170,64,182,76);x.stroke();
+  /* il sacco dei doni sulla schiena */
+  x.beginPath();x.ellipse(110,58,22,20,-.4,0,Math.PI*2);x.fill();x.lineWidth=4;x.beginPath();x.moveTo(120,40);x.lineTo(128,30);x.lineTo(134,34);x.stroke();
+  /* testa col fazzoletto annodato e il naso lungo */
+  x.beginPath();x.arc(160,40,11,0,Math.PI*2);x.fill();
+  x.beginPath();x.moveTo(146,30);x.quadraticCurveTo(160,18,176,30);x.lineTo(168,52);x.lineTo(148,48);x.fill();
+  x.beginPath();x.moveTo(150,46);x.lineTo(138,58);x.lineTo(146,58);x.lineTo(136,64);x.lineTo(152,52);x.fill();   /* le cocche del fazzoletto al vento */
+  x.beginPath();x.moveTo(170,38);x.lineTo(184,46);x.lineTo(170,46);x.fill();
+  var t=new THREE.CanvasTexture(c);return BEF.tex=t;}
+function befOn(){var D=new Date(),m=D.getMonth(),d=D.getDate();return BEF.test||(m===0&&d>=2&&d<=6);}
+function befStart(){if(BEF.g||typeof skyMesh==='undefined')return false;
+  /* davanti alla luna se è alta in cielo; altrimenti (nei primi giorni di gennaio la luna sorge tardi) nel cielo davanti a chi guarda, a una ventina di gradi */
+  var mp;if(typeof SKY!=='undefined'&&SKY.moon&&SKY.moon.visible&&SKY.mh&&SKY.mh.alt>.06)mp=SKY.moon.position.clone();
+  else{var f=new THREE.Vector3();camera.getWorldDirection(f);f.y=0;if(f.lengthSq()<1e-6)f.set(0,0,1);f.normalize();var e=(16+Math.random()*8)*Math.PI/180;mp=new THREE.Vector3(f.x*Math.cos(e),Math.sin(e),f.z*Math.cos(e)).multiplyScalar(1000);}
+  var u=mp.clone().normalize(),t=new THREE.Vector3(-u.z,0,u.x).normalize();
+  var s=new THREE.Sprite(new THREE.SpriteMaterial({map:befTex(),transparent:true,depthWrite:false,fog:false}));s.scale.set(52,26,1);
+  var N=40,P=new Float32Array(N*3),C=new Float32Array(N*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('color',new THREE.BufferAttribute(C,3));
+  var tr=new THREE.Points(geo,new THREE.PointsMaterial({size:4.2,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,sizeAttenuation:true,map:typeof lampGlowTex==='function'?lampGlowTex():null}));
+  var g=new THREE.Group();g.add(tr);g.add(s);skyMesh.add(g);
+  BEF.g=g;BEF.s=s;BEF.tr=tr;BEF.N=N;BEF.k=0;BEF.t=0;BEF.c=mp.multiplyScalar(.985);BEF.dir=t;BEF.up=new THREE.Vector3(0,1,0).sub(u.clone().multiplyScalar(u.y)).normalize();
+  var onM=SKY&&SKY.moon&&SKY.moon.visible&&SKY.mh&&SKY.mh.alt>.06;BEF.span=onM?170:300;BEF.sz=onM?52:84;BEF.tilt=(Math.random()-.5)*.5;return true;}
+function befStop(){if(!BEF.g)return;skyMesh.remove(BEF.g);BEF.g.traverse(function(o){if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});BEF.g=null;BEF.cd=150+Math.random()*150;}
+function befTick(dt){
+  if(!BEF.g){if(!befOn()||state!=='drive'||paused)return;var dk=typeof LGT!=='undefined'?LGT.dark:1;if(dk<.6)return;BEF.cd-=dt;if(BEF.cd>0)return;
+    if(!befStart()){BEF.cd=20;return;}
+    if(!BEF.said){BEF.said=1;setTimeout(function(){say('🧹 Guarda la luna: sta passando la Befana!','good',4200);},1200);}return;}
+  BEF.t+=dt;var T=BEF.t/BEF.dur;if(T>=1){befStop();return;}
+  var a=(T-.5)*2,p=BEF.c.clone().add(BEF.dir.clone().multiplyScalar(a*BEF.span)).add(BEF.up.clone().multiplyScalar(a*BEF.span*BEF.tilt+Math.sin(BEF.t*2.2)*2.2));
+  BEF.s.position.copy(p);
+  /* la figura guarda dove va: se sullo schermo va verso sinistra, la giro */
+  var q=p.clone().add(skyMesh.position).project(camera),q2=p.clone().add(BEF.dir).add(skyMesh.position).project(camera),fl=(q2.x<q.x)?-1:1;if(q.z>1)fl=-fl;
+  BEF.s.scale.set(BEF.sz*fl,BEF.sz/2,1);BEF.s.material.rotation=Math.sin(BEF.t*2.2)*.05;
+  var fade=Math.min(1,BEF.t/1.2,(BEF.dur-BEF.t)/1.2);BEF.s.material.opacity=fade;
+  /* scia di scintille dalla saggina */
+  var P=BEF.tr.geometry.attributes.position,C=BEF.tr.geometry.attributes.color,N=BEF.N;BEF.k=(BEF.k+1)%N;
+  var back=p.clone().sub(BEF.dir.clone().multiplyScalar(22*(BEF.s.scale.x<0?-1:1)*0+22)).add(BEF.up.clone().multiplyScalar((Math.random()-.6)*4));P.setXYZ(BEF.k,back.x,back.y,back.z);
+  for(var i=0;i<N;i++){var age=(BEF.k-i+N)%N,f=Math.max(0,1-age/N)*fade,tw=.6+.4*Math.sin(BEF.t*20+i*1.7);C.setXYZ(i,f*tw,f*.82*tw,f*.4*tw);}
+  P.needsUpdate=true;C.needsUpdate=true;
+  try{skyOrdFix(BEF.s,-1.72);skyOrdFix(BEF.tr,-1.71);}catch(e){}}
+var befTr0=trSync;trSync=function(dt){befTr0(dt);try{befTick(dt);}catch(e){if(!BEF.err){BEF.err=1;console.error(e);}}};
+/* ===== FINE BEFANA ===== */
 /* ================= FERENTINO: Sant'Agata con l'ITE, San Francesco con il «Martino Filetico», il Testamento di Aulo Quintilio Prisco, le porte della città =================
    Modelli fatti su misura dalle foto. Ognuno si sposta e si ruota in modalità God (Q/E) come le altre costruzioni. */
 var FER={def:{
