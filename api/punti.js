@@ -77,10 +77,12 @@ function player(data, pid) {
     const taken = {}; Object.keys(data.giocatori).forEach(k => { taken[data.giocatori[k].n] = 1; });
     p = data.giocatori[pid] = { n: newName(taken), p: 0, v: {}, d: {}, q: {}, t: {}, u: new Date().toISOString() };
   }
-  p.v = p.v || {}; p.d = p.d || {}; p.q = p.q || {}; p.t = p.t || {};
+  p.v = p.v || {}; p.d = p.d || {}; p.q = p.q || {}; p.t = p.t || {}; p.f = p.f || {};
   return p;
 }
-const VOCI = ['sc', 'bi', 'se', 'qz', 'pa', 'es', 'te', 'im'];
+const VOCI = ['sc', 'bi', 'se', 'qz', 'pa', 'es', 'te', 'im', 'fe'];
+// i giorni accettati per i paesi in festa: oggi e i due giorni prima (ora italiana), per le partite giocate senza rete
+function romeDays() { const o = []; for (let i = 0; i < 3; i++) { const d = new Date(Date.now() - i * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }); o.push(d.replace(/-/g, '')); } return o; }
 function add(p, voce, n) { if (!n) return; p.v[voce] = (p.v[voce] || 0) + n; p.p = (p.p || 0) + n; p.u = new Date().toISOString(); }
 const ID = /^[\w:#.-]{1,40}$/;
 // gli eventi del gioco: il server rifà i conti con le stesse regole e non conta due volte la stessa cosa
@@ -98,7 +100,13 @@ function apply(p, ev) {
       if (!ID.test(id) || p.q[id] != null) return; p.q[id] = e.ok ? 1 : 0; add(p, 'qz', e.ok ? 1 : 0); n++;
     } else if (e.k === 'pa') {   // punti della patente persi: si tolgono dal totale
       const v = Math.max(0, Math.min(10, Math.floor(+e.v || 0))); add(p, 'pa', -v); n++;
-    } else if (e.k === 'es') { add(p, 'es', -5); n++; }   // ogni esame per riavere la patente costa 5 punti
+    } else if (e.k === 'es') { add(p, 'es', -5); n++; }   
+    else if (e.k === 'fe') {   // paese in festa: 5 punti, una volta per paese e per giorno, al massimo 4 paesi al giorno
+      const m = /^fe:[0-9a-z]{1,8}:(\d{8})$/.exec(id); if (!m || p.f[id]) return; const ok = romeDays(); if (ok.indexOf(m[1]) < 0) return;
+      Object.keys(p.f).forEach(k => { if (ok.indexOf(k.slice(-8)) < 0) delete p.f[k]; });
+      if (Object.keys(p.f).filter(k => k.slice(-8) === m[1]).length >= 4) return;
+      p.f[id] = 1; add(p, 'fe', 5); n++;
+    }   // ogni esame per riavere la patente costa 5 punti
   });
   return n;
 }
@@ -110,7 +118,7 @@ function board(data, pid) {
 }
 function mine(data, pid) {
   const p = data.giocatori[pid]; if (!p) return null;
-  return { n: p.n, p: p.p || 0, v: p.v || {}, d: p.d || {}, q: p.q || {}, t: p.t || {} };
+  return { n: p.n, p: p.p || 0, v: p.v || {}, d: p.d || {}, q: p.q || {}, t: p.t || {}, f: p.f || {} };
 }
 function out(data, pid) { return Object.assign({ on: true, stagione: data.stagione, gara: !!data.gara, avvio: data.avvio || null, io: mine(data, pid) }, board(data, pid)); }
 

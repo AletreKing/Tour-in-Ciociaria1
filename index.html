@@ -3079,6 +3079,11 @@ function bmDraw(){
   if(SC.pois.length)SC.pois.forEach(function(p){var q=bmS(p.x,p.z);if(q[0]<-10||q[0]>W+10||q[1]<-10||q[1]>H+10)return;var r=k>.03?6:4;
     x.beginPath();x.arc(q[0],q[1],r,0,7);if(SC.passport[p.pk]){x.fillStyle=CATH[p.c];x.fill();}else{x.strokeStyle=CATH[p.c];x.lineWidth=2;x.stroke();}});
   if(SC.mission)SC.mission.tappe.forEach(function(p,i){var q=bmS(p.x,p.z);x.fillStyle='#ffa02e';x.beginPath();x.arc(q[0],q[1],10,0,7);x.fill();x.fillStyle='#0d1520';x.font='700 12px "Saira Semi Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(''+(i+1),q[0],q[1]+1);x.textAlign='left';});
+  /* parcheggi: i cartelli P all'ingresso dei paesi e quelli messi in modalità God */
+  if(k>.012){var PK=[];try{(pwSigns()||[]).forEach(function(s){PK.push([s.x0,s.z0]);});if(typeof plAll==='function')plAll('Q').forEach(function(e){var q=plPos(e.o);PK.push([q.x,q.z]);});}catch(e){}
+    var ps=k>.05?9:7;x.font='800 '+Math.round(ps*1.4)+'px "Saira Semi Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';
+    var PD=[];PK.forEach(function(p){var q=bmS(p[0],p[1]);if(q[0]<-10||q[0]>W+10||q[1]<-10||q[1]>H+10)return;if(PD.some(function(o){return Math.abs(o[0]-q[0])<ps*2.2&&Math.abs(o[1]-q[1])<ps*2.2;}))return;PD.push(q);x.fillStyle='#1f5fb4';x.strokeStyle='#ffffff';x.lineWidth=1.5;x.beginPath();x.rect(q[0]-ps,q[1]-ps,ps*2,ps*2);x.fill();x.stroke();x.fillStyle='#ffffff';x.fillText('P',q[0],q[1]+1);});
+    x.textAlign='left';}
   /* avversario e auto */
   if(MP.on&&MP.conn&&MP.rv.has){var rq=bmS(MP.rv.dx,MP.rv.dz);x.fillStyle='#ff4133';x.beginPath();x.arc(rq[0],rq[1],6,0,7);x.fill();}
   var cq=bmS(car.x,car.z),a=Math.atan2(-Math.cos(car.th),-Math.sin(car.th));   /* direzione dell'auto sullo schermo */
@@ -9727,10 +9732,12 @@ function pwNearTick(dt){
   PW.chk=(PW.chk||0)-dt;if(PW.chk>0)return;PW.chk=.4;
   if(!PW.sg)pwSignBuild();
   var b=$('btnPw');if(!b){b=document.createElement('button');b.id='btnPw';b.className='chip hud';b.type='button';b.textContent='P · Parcheggia e passeggia';b.hidden=true;$('game').appendChild(b);
-    b.addEventListener('pointerdown',function(e){e.stopPropagation();});b.addEventListener('click',function(){if(PW.near)pwStart(PW.near);});pwBar();}
+    b.addEventListener('pointerdown',function(e){e.stopPropagation();});b.addEventListener('click',function(){if(PW.near)pwStart(PW.near);else if(PW.hbOk)pwStart(null);});pwBar();}
   if(PW.on||WALK.on||BINO.on){b.hidden=true;return;}
   var best=null,bd=1e9;(PW.signs||[]).forEach(function(s){var d=Math.hypot(s.x-car.x,s.z-car.z);if(d<bd){bd=d;best=s;}});
-  var slow=Math.hypot(car.vx,car.vz)<6;PW.near=bd<30&&slow?best:null;b.hidden=!PW.near;
+  var slow=Math.hypot(car.vx,car.vz)<6;PW.near=bd<30&&slow?best:null;
+  var hpr=netProbe(car.x,car.z),he=hpr&&NET.E[hpr.e];PW.hbOk=!PW.near&&car.hb&&Math.hypot(car.vx,car.vz)<.8&&!(he&&(he.br||he.tu||he.cls===0))&&!(typeof CAVE!=='undefined'&&CAVE.on)&&!(typeof DRN!=='undefined'&&DRN.on);   /* freno a mano tirato: si può scendere ovunque (non su ponti, gallerie, autostrada) */
+  var bt=PW.near?'P · Parcheggia e passeggia':'🚶 Scendi a piedi';if(b.textContent!==bt)b.textContent=bt;b.hidden=!(PW.near||PW.hbOk);
 }
 var pwTr0=trSync;trSync=function(dt){pwTr0(dt);if(PW.sg)PW.sg.position.set(-OX,0,-OZ);pwNearTick(dt);};
 /* ---------- saluti: si tocca lo stemma sulla schiena e partono Yu-huuu! e Bye!; la gente risponde, di notte anche le presenze, con voci cupe ---------- */
@@ -11620,10 +11627,10 @@ var xmTr0=trSync;trSync=function(dt){xmTr0(dt);try{xmSkyTick(dt);}catch(e){}};
 /* ================= PUNTI E CLASSIFICA: nome casuale, punti che restano da una partita all'altra, classifica da sala giochi,
    computo a fine partita; in modalità gara niente velocizzazioni e regole sulla schermata iniziale ================= */
 var CLS={on:false,io:null,stagione:0,gara:false,q:[],busy:false,ses:{},play:false,top:null,pos:0,tot:0,t:0};
-var CLSV={sc:'Scoperte',bi:'Scoperte col binocolo',se:'Sentieri a piedi',qz:'Domande',pa:'Punti patente persi',es:'Esami per la patente',te:'Testi approvati',im:'Immagini approvate'};
+var CLSV={sc:'Scoperte',bi:'Scoperte col binocolo',se:'Sentieri a piedi',qz:'Domande',pa:'Punti patente persi',es:'Esami per la patente',te:'Testi approvati',im:'Immagini approvate',fe:'Paesi in festa'};
 function clsH(s){var h=5381;s=String(s);for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return(h>>>0).toString(36);}
 function clsLS(k,v){try{if(v===undefined){var x=localStorage.getItem('cls_'+k);return x==null?null:JSON.parse(x);}if(v===null)localStorage.removeItem('cls_'+k);else localStorage.setItem('cls_'+k,JSON.stringify(v));}catch(e){return null;}}
-function clsBlank(){return{n:'',p:0,v:{},d:{},q:{},t:{}};}
+function clsBlank(){return{n:'',p:0,v:{},d:{},q:{},t:{},f:{}};}
 /* le stesse regole del server: così il punteggio sullo schermo è quello che andrà in classifica */
 function clsApply(io,e){
   var add=function(k,n){if(!n)return 0;io.v[k]=(io.v[k]||0)+n;io.p=(io.p||0)+n;return n;};
@@ -11632,6 +11639,7 @@ function clsApply(io,e){
   if(e.k==='qz'){if(io.q[e.id]!=null)return 0;io.q[e.id]=e.ok?1:0;return add('qz',e.ok?1:0);}
   if(e.k==='pa')return add('pa',-Math.min(10,e.v));
   if(e.k==='es')return add('es',-5);
+  if(e.k==='fe'){io.f=io.f||{};if(io.f[e.id])return 0;io.f[e.id]=1;return add('fe',5);}
   return 0;}
 function clsEv(e){
   if(!CLS.io)CLS.io=clsBlank();
@@ -11787,7 +11795,7 @@ function clsEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){ret
 /* --- computo a fine partita (tornando al menu) --- */
 function clsSummary(){
   CLS.view='sum';var b=clsBoxEl(),a=b.firstChild,S=CLS.sum||{},tot=0,rows='';
-  ['sc','bi','se','qz','pa','es'].forEach(function(k){if(!S[k])return;tot+=S[k];rows+='<tr class="c3"><td class="n">'+CLSV[k]+'</td><td class="r'+(S[k]<0?' neg':'')+'">'+(S[k]>0?'+':'')+S[k]+'</td></tr>';});
+  ['sc','bi','se','qz','fe','pa','es'].forEach(function(k){if(!S[k])return;tot+=S[k];rows+='<tr class="c3"><td class="n">'+CLSV[k]+'</td><td class="r'+(S[k]<0?' neg':'')+'">'+(S[k]>0?'+':'')+S[k]+'</td></tr>';});
   var h='<h2 id="clsH">Fine partita</h2><p class="sub">Il computo dei punti</p><table><tbody>'+rows+'<tr class="clsTot"><td class="n">Totale della partita</td><td class="r">'+(tot>0?'+':'')+tot+'</td></tr></tbody></table>';
   if(CLS.io)h+='<p class="blink">'+clsEsc(CLS.io.n||'Tu')+': '+(CLS.io.p||0)+' punti in classifica'+(CLS.pos?' · '+CLS.pos+'° posto':'')+'</p>';
   h+='<p class="note">Testi e immagini che hai proposto valgono 7 e 5 punti quando un docente li approva: li trovi nel totale appena succede.'+(CLS.on?'':' Adesso la classifica non è raggiungibile: i punti partono appena torna la rete.')+'</p>';
@@ -12763,6 +12771,19 @@ function ideaSend(){
     mp.parentNode.insertBefore(m,mp.nextSibling);m.addEventListener('click',ideaOpen);ideaBox();}
 })();
 /* ===== FINE IDEE ===== */
+/* ================= PUNTI FESTA: passando per un paese in festa (festa vera di oggi) si guadagnano 5 punti, una volta per paese al giorno ================= */
+function fppDay(D){return ''+(D.getFullYear()*10000+(D.getMonth()+1)*100+D.getDate());}
+function fppReal(n,D){var F=FESTE[n];if(!F)return false;return fstMatch(F[1],D)||(!!F[2]&&fstMatch(F[3],D));}
+var FPP={chk:0};
+var fppTr0=trSync;trSync=function(dt){fppTr0(dt);try{
+  FPP.chk-=dt;if(FPP.chk>0)return;FPP.chk=1;
+  if(world!=='net'||state!=='drive'||!NET||!FST.towns.length||(opts.festa||'real')!=='real')return;
+  var D=new Date();
+  FST.towns.forEach(function(o){var t=o.t;if(Math.hypot(t.x-car.x,t.z-car.z)>t.r)return;if(!fppReal(t.n,D))return;
+    var n=clsEv({k:'fe',id:'fe:'+clsH(t.n)+':'+fppDay(D)});
+    if(n){SC.score+=n;}if(n)setTimeout(function(){say('+5 punti: sei passato per '+t.n+' in festa!','good',3800);},2500);});
+}catch(e){}};
+/* ===== FINE PUNTI FESTA ===== */
 /* ================= FERENTINO: Sant'Agata con l'ITE, San Francesco con il «Martino Filetico», il Testamento di Aulo Quintilio Prisco, le porte della città =================
    Modelli fatti su misura dalle foto. Ognuno si sposta e si ruota in modalità God (Q/E) come le altre costruzioni. */
 var FER={def:{
