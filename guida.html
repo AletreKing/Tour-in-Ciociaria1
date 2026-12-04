@@ -4634,7 +4634,7 @@ $('btnRadioClose').addEventListener('click',function(){openRadio(false);});
 $('btnRadioStop').addEventListener('click',radioStop);
 $('radioVol').addEventListener('input',function(){try{radioEl.volume=this.value/100;}catch(e){}});
 
-function goMenu(){if(typeof COLL!=='undefined'&&COLL.on)colStop();if(typeof CAVE!=='undefined'&&CAVE.on)caveStop(false);if(typeof PW!=='undefined'&&PW.on)pwStop();setTimeout(fstMenu,0);if(WALK.on)walkStop();if(BINO.on)binoStop();$('wAsk').hidden=true;autoSet(false);state='menu';paused=false;look.yaw=look.pitch=0;game.classList.add('menu');$('start').hidden=false;$('hint').hidden=true;if(camMode)toggleCam();resetRace();drawHb();knobToGear();drawGate();drawContinue();mpDraw();}
+function goMenu(){if(typeof DRN!=='undefined'&&DRN.on)drnStop();if(typeof COLL!=='undefined'&&COLL.on)colStop();if(typeof CAVE!=='undefined'&&CAVE.on)caveStop(false);if(typeof PW!=='undefined'&&PW.on)pwStop();setTimeout(fstMenu,0);if(WALK.on)walkStop();if(BINO.on)binoStop();$('wAsk').hidden=true;autoSet(false);state='menu';paused=false;look.yaw=look.pitch=0;game.classList.add('menu');$('start').hidden=false;$('hint').hidden=true;if(camMode)toggleCam();resetRace();drawHb();knobToGear();drawGate();drawContinue();mpDraw();}
 $('btnAgain').addEventListener('click',function(){if(MP.on&&MP.conn){mpGo();return;}$('report').hidden=true;paused=false;resetRace();drawHb();knobToGear();drawGate();hudC={};tutIdx=0;});
 $('btnRepCars').addEventListener('click',function(){$('report').hidden=true;goMenu();});
 
@@ -6795,7 +6795,7 @@ function drnStart(){
 function drnStop(){
   if(!DRN.on)return;DRN.on=false;DRN.keys={};DRN.drag=null;var s=DRN.save;
   car.x=s.x;car.z=s.z;car.th=s.th;car.vx=car.vz=0;OX=car.x;OZ=car.z;ridgeX=1e9;netSync(true);car.gy=car.y=(PW&&PW.on)?s.y:netY(car.x,car.z);
-  if(DRN.pg){scene.remove(DRN.pg);DRN.pg=null;}carG.visible=(PW&&PW.on)?false:true;
+  if(DRN.pg){scene.remove(DRN.pg);DRN.pg=null;}carG.visible=!((PW&&PW.on)||(typeof WALK!=='undefined'&&WALK.on));
   if(DRN.r0){NETR=DRN.r0[0];NETDROP=DRN.r0[1];camera.far=DRN.r0[2];camera.updateProjectionMatrix();}applyLight();
   $('game').classList.remove('drone');say('Il drone è atterrato','',2200);}
 function drnTick(dt){
@@ -6806,7 +6806,7 @@ function drnTick(dt){
   if(dh>DRN.R){var k=DRN.R/dh;nx=DRN.home.x+(nx-DRN.home.x)*k;nz=DRN.home.z+(nz-DRN.home.z)*k;if(!DRN.warn){DRN.warn=1;say('Segnale al limite: il drone non si allontana più di 3 km','warn',2600);}}else DRN.warn=0;
   DRN.x=nx;DRN.z=nz;if(up)DRN.agl=clamp(DRN.agl*(1+up*dt*.9)+up*dt*4,4,400);
   var gy=godGround(DRN.x,DRN.z);DRN.y=gy+DRN.agl;
-  car.x=DRN.x;car.z=DRN.z;car.y=car.gy=gy;car.vx=car.vz=0;car.off=false;
+  car.x=DRN.x;car.z=DRN.z;car.y=car.gy=gy;car.vx=car.vz=0;car.off=false;carG.visible=false;   /* col drone l'auto resta parcheggiata: quella vera non si deve mai vedere in volo */
   DRN.bat-=dt;if(DRN.bat<=60&&!DRN.low){DRN.low=1;say('Batteria quasi scarica: un minuto e il drone torna a terra','warn',3200);}
   if(DRN.bat<=0){DRN.low=0;drnStop();return;}
   if(DRN.bat>60)DRN.low=0;
@@ -9680,7 +9680,8 @@ function pwStart(s){
   game.classList.add('pw');$('gas').firstChild.textContent='AVANTI';$('brake').firstChild.textContent='INDIETRO';$('btnPw').hidden=true;pwBar();
   say('A piedi: AVANTI e INDIETRO per camminare, sterza per girarti, trascina per guardarti attorno','good',4200);
 }
-function pwStop(){
+function pwStop(){if(typeof DRN!=='undefined'&&DRN.on)return;   /* prima si fa atterrare il drone */
+
   if(!PW.on)return;PW.on=false;pwClear();var k=PW.park;
   car.x=k.x;car.z=k.z;car.th=k.th;car.vx=car.vz=0;car.gy=car.y=netY(car.x,car.z);camTh=car.th;
   carG.visible=true;if(PW.pg){scene.remove(PW.pg);PW.pg=null;}if(PW.av)PW.av.g.visible=false;
