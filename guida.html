@@ -6510,14 +6510,15 @@ function mfTick(dt){
 var mfTrSync0=trSync;trSync=function(dt){mfTrSync0(dt);mfTick(dt);};
 
 
-/* ================= SORPRESE NASCOSTE: Manfredi a Ceprano, Cicerone ad Arpino, Belacqua sul Cacume ================= */
+/* ================= SORPRESE NASCOSTE: Manfredi a Ceprano, il chitarrista ad Arpino, Belacqua sul Cacume ================= */
 var KXe=Math.cos(41.62*Math.PI/180)*111320,KZe=110574;
 function eggXZ(lat,lon){return[-(lon-13.5)*KXe,(lat-41.62)*KZe];}
 var EGGS=[
   {k:'manfredi',at:'bridge',ll:[41.54558,13.51555],say:'Un cavaliere con la corona sorveglia il passo del Liri… toccalo',
    p:{n:'Manfredi, re di Sicilia',com:'Ceprano',w:'it:Manfredi di Sicilia',t:"Manfredi di Svevia (1232–1266), figlio dell'imperatore Federico II, fu re di Sicilia. Nel 1266 i baroni che dovevano difendere il passo del Liri a Ceprano lasciarono passare Carlo d'Angiò: poco dopo Manfredi morì nella battaglia di Benevento. Dante ricorda il tradimento «a Ceperan, là dove fu bugiardo / ciascun Pugliese» (Inferno XXVIII) e incontra Manfredi nel Purgatorio: «biondo era e bello e di gentile aspetto» (Purgatorio III)."}},
-  {k:'cicerone',at:'road',ll:[41.64798,13.61014],say:'Un uomo in toga passeggia declamando… toccalo',
-   p:{n:'Marco Tullio Cicerone',com:'Arpino',w:'it:Marco Tullio Cicerone',t:"Marco Tullio Cicerone (Arpino, 106 a.C. – Formia, 43 a.C.) fu avvocato, oratore, uomo politico e filosofo: la voce più grande della prosa latina. Da console sventò la congiura di Catilina, contro cui pronunciò le Catilinarie: «O tempora, o mores!»"}},
+  {k:'chitarra',at:'road',ll:[41.64798,13.61014],say:'Qualcuno accorda una chitarra elettrica sul ciglio della strada… toccalo',video:'https://www.youtube.com/watch?v=-FU31Zps3fQ',vid:'-FU31Zps3fQ',
+   p:{n:'Il chitarrista con le radici ad Arpino',com:'Arpino',w:'it:Chris Rea',t:"Chris Rea (Middlesbrough, 1951 – 2025), cantautore e chitarrista inglese famoso per la chitarra slide e la voce roca, era figlio di Camillo Rea, emigrato da Arpino in Inghilterra, dove la famiglia aprì un'attività di gelati, e di una madre irlandese. Le sue canzoni hanno fatto il giro del mondo, e ogni Natale una torna in tutte le radio. Chiudi il video con ✕ e torna a guidare."},
+   p0:{n:'Marco Tullio Cicerone',com:'Arpino',w:'it:Marco Tullio Cicerone',t:"Marco Tullio Cicerone (Arpino, 106 a.C. – Formia, 43 a.C.) fu avvocato, oratore, uomo politico e filosofo: la voce più grande della prosa latina. Da console sventò la congiura di Catilina, contro cui pronunciò le Catilinarie: «O tempora, o mores!»"}},
   {k:'belacqua',at:'top',ll:[41.57377,13.23085],say:'All’ombra di un gran masso, uno siede abbracciando le ginocchia… toccalo',
    p:{n:'Belacqua sul Cacume',com:'Patrica',w:'it:Belacqua',t:"Dante cita questo monte nel Purgatorio: «montasi su in Bismantova e 'n Cacume / con esso i piè» (Purgatorio IV). Nello stesso canto incontra Belacqua, il pigro, all'ombra di un masso: «E un di lor, che mi sembiava lasso, / sedeva e abbracciava le ginocchia, / tenendo 'l viso giù tra esse basso». Belacqua era un fiorentino, forse un costruttore di strumenti musicali, noto per la sua indolenza."}}
 ];
@@ -6574,7 +6575,28 @@ function eggBelacqua(){
   eggBox(g,.1,.1,.4,skin,.2,.42,.3);eggBox(g,.1,.1,.4,skin,-.2,.42,.3);eggBox(g,.42,.09,.1,skin,0,.42,.5);   /* braccia attorno alle ginocchia */
   return g;
 }
-var eggBuild={manfredi:eggKnight,cicerone:eggCicero,belacqua:eggBelacqua};
+/* il chitarrista: seduto su un amplificatore, chitarra elettrica rossa, la mano destra che pizzica le corde */
+function eggGuitar(){var g=new THREE.Group(),jeans=eggM(0x2d3d5c,0x05080e),jack=eggM(0x2b2b2e,0x060606),skin=eggM(0xd9ad8a,0x18100a),hair=eggM(0x3a2a20),shoe=eggM(0x1b1b1b),gui=eggM(0xb3202a,0x200404),neck=eggM(0x6b4a2a),ch=eggM(0xd8d8d8,0x222222),amp=eggM(0x1c1c1c),grill=eggM(0x4a4237);
+  eggBox(g,.62,.5,.36,amp,0,.25,0);eggBox(g,.5,.34,.02,grill,0,.26,.19);eggBox(g,.5,.04,.3,ch,0,.52,0);   /* amplificatore */
+  [.12,-.12].forEach(function(x){eggBox(g,.16,.16,.46,jeans,x,.58,.2);eggBox(g,.15,.48,.16,jeans,x,.3,.44);eggBox(g,.16,.08,.26,shoe,x,.04,.5);});
+  var tor=new THREE.Group();tor.position.set(0,.6,0);g.add(tor);eggBox(tor,.46,.6,.26,jack,0,.32,0);eggBox(tor,.2,.24,.21,skin,0,.78,0);eggBox(tor,.24,.12,.24,hair,0,.93,-.02);eggBox(tor,.24,.18,.06,hair,0,.82,-.12);
+  /* chitarra di traverso sul petto */
+  var gt=new THREE.Group();gt.position.set(.02,.22,.2);gt.rotation.z=.35;tor.add(gt);eggBox(gt,.42,.32,.07,gui,-.05,0,0);eggBox(gt,.3,.2,.07,gui,.1,.1,0);eggBox(gt,.08,.6,.04,neck,-.1,0,.02,0,0,1.25);eggBox(gt,.12,.08,.04,neck,-.62,.25,.02);
+  eggBox(tor,.11,.42,.13,jack,-.3,.25,.12,-.6,0,.4);   /* braccio sinistro sul manico */
+  var arm=new THREE.Group();arm.position.set(.26,.48,.02);tor.add(arm);eggBox(arm,.11,.38,.13,jack,0,-.18,.06,-.5,0,0);eggBox(arm,.1,.1,.1,skin,0,-.36,.2);
+  g.userData.arm=arm;g.userData.tor=tor;return g;}
+/* qualche nota pizzicata a caso, accordando: niente melodie, solo suoni di corde */
+function eggPluck(dd){try{if(typeof AC==='undefined'||!AC||!au||!opts.snd)return;var v=Math.min(.12,3/Math.max(dd,6)),t=AC.currentTime,F=[82.4,110,146.8,196,246.9,329.6],n=1+Math.floor(Math.random()*3);
+  for(var i=0;i<n;i++){var f=F[Math.floor(Math.random()*F.length)]*(Math.random()<.2?1.06:1),o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter(),st=t+i*.18;
+    o.type='sawtooth';o2.type='square';o.frequency.value=f;o2.frequency.value=f*2.003;lp.type='lowpass';lp.frequency.setValueAtTime(3200,st);lp.frequency.exponentialRampToValueAtTime(600,st+1.2);
+    g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(v,st+.005);g.gain.exponentialRampToValueAtTime(.0005,st+1.6);o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(au.master);o.start(st);o2.start(st);o.stop(st+1.7);o2.stop(st+1.7);}}catch(e){}}
+/* il video si apre in una finestra sopra il gioco; se il proprietario non ne permette la visione incorporata, c'è il link a YouTube */
+function eggVideo(E){var b=$('eggVid');if(!b){b=document.createElement('div');b.id='eggVid';b.innerHTML='<div class="evIn"><div class="evTop"><span>🎸 Dalle radici di Arpino</span><button type="button" id="evX" aria-label="Chiudi">✕</button></div><div class="evFr"></div><a id="evA" target="_blank" rel="noopener">Non parte? Apri il video su YouTube</a></div>';
+  $('game').appendChild(b);var st=document.createElement('style');st.textContent='#eggVid{position:absolute;inset:0;z-index:45;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:12px}#eggVid .evIn{width:min(860px,100%);display:flex;flex-direction:column;gap:8px}#eggVid .evTop{display:flex;justify-content:space-between;align-items:center;color:#fff;font:700 15px var(--font-b)}#eggVid button{width:36px;height:36px;border-radius:999px;border:1px solid #445;background:#1b2233;color:#fff;font-size:16px;cursor:pointer}#eggVid .evFr{position:relative;width:100%;padding-top:56.25%;background:#000;border-radius:10px;overflow:hidden}#eggVid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#eggVid a{color:#f2c230;font:600 13px var(--font-b);text-align:center}';document.head.appendChild(st);
+  $('evX').addEventListener('click',function(){b.hidden=true;b.querySelector('.evFr').innerHTML='';try{if(EGV.g!=null&&au&&au.master){au.master.gain.value=EGV.g;EGV.g=null;}}catch(e){}});}
+  b.querySelector('.evFr').innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+E.vid+'?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';$('evA').href=E.video;b.hidden=false;try{if(au&&au.master&&EGV.g==null){EGV.g=au.master.gain.value;au.master.gain.value=0;}}catch(e){}}   /* durante il video il gioco tace */
+var EGV={g:null};
+var eggBuild={manfredi:eggKnight,cicerone:eggCicero,chitarra:eggGuitar,belacqua:eggBelacqua};
 /* ================= SORPRESA ALLE GROTTE DI PASTENA: uno speleologo stordito da una stalattite (omaggio al film girato qui) ================= */
 (function(){
   var E={k:'speleo',at:'cave',ll:[41.49688,13.48942],say:'Uno speleologo è seduto per terra, stordito… toccalo',
@@ -6641,7 +6663,10 @@ function eggTick(dt){
     else if(dd>1500&&E.g){eggG.remove(E.g);E.g.traverse(function(o){if(o.geometry)o.geometry.dispose();});E.g=null;}
     if(!E.g)return;E.t+=dt;
     var EO=typeof edOff==='function'?edOff(E.p):null,x=E.pos.x+(EO?+EO.dx||0:0),z=E.pos.z+(EO?+EO.dz||0:0),ry=E.pos.r+(EO?(+EO.rot||0)*Math.PI/180:0);
-    if(E.k==='cicerone'){   /* passeggia avanti e indietro lungo la strada, gesticolando */
+    if(E.k==='chitarra'){   /* accorda e prova: la mano destra pizzica, il busto ondeggia, ogni tanto qualche nota */
+      var ua=E.g.userData;ua.arm.rotation.x=Math.sin(E.t*9)*.18;ua.tor.rotation.z=Math.sin(E.t*1.4)*.05;ua.tor.rotation.x=.08+Math.sin(E.t*.9)*.04;
+      if(dd<45){E.pl=(E.pl==null?1:E.pl)-dt;if(E.pl<=0){E.pl=1.2+Math.random()*2.6;eggPluck(dd);}}}
+    else if(E.k==='cicerone'){   /* passeggia avanti e indietro lungo la strada, gesticolando */
       var cw=cicWalk(E,x,z);x=cw[0];z=cw[1];ry=cw[2];var sw=cw[3]?1:0;
       var L=E.g.userData.legs;L[0].rotation.x=Math.sin(E.t*5.5)*.4*sw;L[1].rotation.x=-Math.sin(E.t*5.5)*.4*sw;E.g.userData.arm.rotation.x=-1.1+Math.sin(E.t*1.3)*.5;E.g.userData.arm.rotation.z=.3;}
     else if(E.k==='manfredi'){var tw=Math.atan2(cx-x,cz-z);var dr=Math.atan2(Math.sin(tw-E.pos.r),Math.cos(tw-E.pos.r));ry=E.pos.r+clamp(dr,-.6,.6)*Math.min(1,40/Math.max(dd,1));}
@@ -6666,7 +6691,7 @@ function eggTick(dt){
     var mv=Math.hypot(e.clientX-dn.x,e.clientY-dn.y),dt=performance.now()-dn.t;dn=null;if(mv>10||dt>450)return;
     var R=renderer.domElement.getBoundingClientRect();v2.set((e.clientX-R.left)/R.width*2-1,-(e.clientY-R.top)/R.height*2+1);rc.setFromCamera(v2,camera);rc.camera=camera;
     var h=rc.intersectObjects(eggG.children,true);if(!h.length||h[0].distance>250)return;
-    var E=h[0].object.userData.egg;if(!E)return;var p=E.p,pts=SC.found[p.id]?0:scFound(p,true);look.yaw=look.pitch=0;scCard(p,{pts:pts});
+    var E=h[0].object.userData.egg;if(!E)return;var p=E.p,pts=SC.found[p.id]?0:scFound(p,true);look.yaw=look.pitch=0;scCard(p,{pts:pts});if(E.vid)setTimeout(function(){eggVideo(E);},250);
   },true);
 })();
 var eggTr0=trSync;trSync=function(dt){eggTr0(dt);eggTick(dt);};
