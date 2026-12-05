@@ -13028,6 +13028,73 @@ function befTick(dt){
   try{skyOrdFix(BEF.s,-1.72);skyOrdFix(BEF.tr,-1.71);}catch(e){}}
 var befTr0=trSync;trSync=function(dt){befTr0(dt);try{befTick(dt);}catch(e){if(!BEF.err){BEF.err=1;console.error(e);}}};
 /* ===== FINE BEFANA ===== */
+/* ================= MAPPA: CERCA PAESE E VIA — due caselle affiancate: prima il paese, poi (solo dopo averlo scelto) la via di quel paese, con i suggerimenti in tendina ================= */
+var MSR={town:null,idx:null};
+function msrNorm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’'`]/g,' ').replace(/\s+/g,' ').trim();}
+/* le vie di ogni paese: ogni tratto con nome va al paese più vicino in proporzione alla sua grandezza */
+function msrIndex(){if(MSR.idx||!NET)return MSR.idx;var T=NET.towns,I={},i,k;
+  for(i=0;i<NET.E.length;i++){var e=NET.E[i];if(!e.name)continue;var p=e.p,m=Math.floor(p.length/4)*2,x=p[m],z=p[m+1],bt=-1,bs=1e18;
+    for(k=0;k<T.length;k++){var t=T[k],dx=t.x-x,dz=t.z-z;if(Math.abs(dx)>6000||Math.abs(dz)>6000)continue;var sc=Math.hypot(dx,dz)/Math.max(300,t.r);if(sc<bs){bs=sc;bt=k;}}
+    if(bt<0||bs>3.2)continue;var tn=T[bt].n,o=I[tn]||(I[tn]={});(o[e.name]||(o[e.name]=[])).push(i);}
+  return MSR.idx=I;}
+function msrTowns(q){var n=msrNorm(q),I=msrIndex()||{},seen={};if(!n)return[];
+  return NET.towns.filter(function(t){if(seen[t.n])return false;var m=msrNorm(t.n);var ok=m.indexOf(n)===0||m.indexOf(' '+n)>=0;if(ok)seen[t.n]=1;return ok;})
+    .sort(function(a,b){var an=msrNorm(a.n).indexOf(n)===0?0:1,bn=msrNorm(b.n).indexOf(n)===0?0:1;return an-bn||(b.c||0)-(a.c||0)||a.n.localeCompare(b.n,'it');}).slice(0,8)
+    .map(function(t){var c=I[t.n]?Object.keys(I[t.n]).length:0;return{v:t.n,s:c?c+(c===1?' via':' vie'):'',t:t};});}
+function msrStreets(q){var I=msrIndex()||{},o=MSR.town&&I[MSR.town.n];if(!o)return[];var n=msrNorm(q),nn=n.replace(/^(via|viale|vicolo|piazza|corso|largo|strada|contrada|localita|loc\.?) /,'');
+  return Object.keys(o).filter(function(s){var m=msrNorm(s);return !n||m.indexOf(n)>=0||(nn&&m.indexOf(nn)>=0);})
+    .sort(function(a,b){var ma=msrNorm(a),mb=msrNorm(b),ra=ma.indexOf(n)===0||ma.indexOf(' '+nn)>=0?0:1,rb=mb.indexOf(n)===0||mb.indexOf(' '+nn)>=0?0:1;return ra-rb||a.localeCompare(b,'it');}).slice(0,10)
+    .map(function(s){return{v:s,s:''};});}
+/* il nodo raggiungibile più vicino a un punto (per la via: il centro dei suoi tratti) */
+function msrNode(x,z){var best=-1,bd=1e18;for(var i=0;i<NET.nx.length;i++){if(!NET.main[i])continue;var d=(NET.nx[i]-x)*(NET.nx[i]-x)+(NET.nz[i]-z)*(NET.nz[i]-z);if(d<bd){bd=d;best=i;}}return best;}
+function msrGoTown(t){var nd=msrNode(t.x,t.z);if(nd<0)return;netSetDest(nd);if(nrun.route){nrun.dst.n=t.n;nrun.dst.town=true;$('k4').textContent=t.n.length>14?t.n.slice(0,13)+'…':t.n;$('repTitle').textContent=netDestTitle();bmInfo('Destinazione: '+t.n+' · '+km(nrun.route.len)+' di strada. Premi «Riprendi» per partire.');}
+  BM.cx=t.x;BM.cz=t.z;BM.k=Math.max(BM.k,.06);bmDraw();}
+function msrGoStreet(name){var I=msrIndex(),L=I[MSR.town.n]&&I[MSR.town.n][name];if(!L)return;
+  /* il punto della via: il vertice centrale del suo tratto più lungo, così non si finisce a un capo lontano */
+  var sx=0,sz=0,n=0;L.forEach(function(ei){var p=NET.E[ei].p;for(var k=0;k<p.length;k+=2){sx+=p[k];sz+=p[k+1];n++;}});sx/=n;sz/=n;
+  var bx=sx,bz=sz,bd=1e18;L.forEach(function(ei){var p=NET.E[ei].p;for(var k=0;k<p.length;k+=2){var d=(p[k]-sx)*(p[k]-sx)+(p[k+1]-sz)*(p[k+1]-sz);if(d<bd){bd=d;bx=p[k];bz=p[k+1];}}});
+  /* il nodo più vicino lungo la via stessa, se è raggiungibile; altrimenti quello raggiungibile più vicino */
+  var nd=-1,nb=1e18;L.forEach(function(ei){var e=NET.E[ei];[e.a,e.b].forEach(function(q){if(!NET.main[q])return;var d=(NET.nx[q]-bx)*(NET.nx[q]-bx)+(NET.nz[q]-bz)*(NET.nz[q]-bz);if(d<nb){nb=d;nd=q;}});});
+  if(nd<0)nd=msrNode(bx,bz);if(nd<0)return;
+  netSetDest(nd);var lbl=name+', '+MSR.town.n;
+  if(nrun.route){nrun.dst.n=lbl;nrun.dst.town=false;nrun.dst.street=name;$('k4').textContent=name.length>14?name.slice(0,13)+'…':name;$('repTitle').textContent=netDestTitle();bmInfo('Destinazione: '+lbl+' · '+km(nrun.route.len)+' di strada. Premi «Riprendi» per partire.');}
+  BM.cx=bx;BM.cz=bz;BM.k=Math.max(BM.k,.25);bmDraw();}
+function msrUI(){if($('msr'))return;var bar=document.querySelector('#bigmap .bmbar');if(!bar)return;
+  var w=document.createElement('div');w.id='msr';w.setAttribute('role','search');
+  w.innerHTML='<div class="msrF"><label for="msrT">Paese</label><input id="msrT" type="text" autocomplete="off" spellcheck="false" placeholder="es. Alatri" role="combobox" aria-expanded="false" aria-controls="msrTL" aria-autocomplete="list"><ul id="msrTL" role="listbox" hidden></ul></div>'+
+    '<div class="msrF"><label for="msrS">Via</label><input id="msrS" type="text" autocomplete="off" spellcheck="false" placeholder="prima scegli il paese" disabled role="combobox" aria-expanded="false" aria-controls="msrSL" aria-autocomplete="list"><ul id="msrSL" role="listbox" hidden></ul></div>';
+  bar.parentNode.insertBefore(w,bar.nextSibling);
+  var st=document.createElement('style');st.textContent='#bigmap{grid-template-rows:auto auto 1fr auto}#msr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;padding-bottom:6px;position:relative;z-index:3}'+
+   '.msrF{position:relative;display:flex;align-items:center;gap:6px;min-width:0}.msrF label{font:600 12px var(--font-d);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}'+
+   '.msrF input{flex:1;min-width:0;height:38px;box-sizing:border-box;padding:0 12px;border-radius:10px;border:1px solid #2c3d55;background:#152131;color:var(--ink);font:600 15px var(--font-b)}.msrF input:disabled{opacity:.55}.msrF input:focus{outline:2px solid #f2c230;outline-offset:1px}'+
+   '.msrF ul{position:absolute;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:#101a28;border:1px solid #2c3d55;border-radius:10px;max-height:50vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.5)}'+
+   '.msrF li{display:flex;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:7px;cursor:pointer;font:600 15px var(--font-b);color:var(--ink)}.msrF li small{color:var(--dim);font-weight:500}.msrF li[aria-selected=true],.msrF li:hover{background:#22344d}'+
+   '.msrF li.none{color:var(--dim);cursor:default}@media (max-width:560px){#msr{grid-template-columns:1fr}}';
+  document.head.appendChild(st);
+  function combo(inp,list,src,pick){var sel=-1,items=[];
+    function show(){items=src(inp.value);sel=items.length?0:-1;list.innerHTML='';
+      if(!items.length){if(inp.value.trim()){var li=document.createElement('li');li.className='none';li.textContent='Nessun risultato';list.appendChild(li);list.hidden=false;}else list.hidden=true;inp.setAttribute('aria-expanded',String(!list.hidden));return;}
+      items.forEach(function(it,i){var li=document.createElement('li');li.setAttribute('role','option');li.id=list.id+'_'+i;li.setAttribute('aria-selected',String(i===sel));li.innerHTML='<span></span><small></small>';li.firstChild.textContent=it.v;li.lastChild.textContent=it.s||'';
+        li.addEventListener('pointerdown',function(e){e.preventDefault();choose(i);});list.appendChild(li);});list.hidden=false;inp.setAttribute('aria-expanded','true');}
+    function mark(){[].forEach.call(list.children,function(li,i){li.setAttribute('aria-selected',String(i===sel));if(i===sel)li.scrollIntoView({block:'nearest'});});}
+    function choose(i){var it=items[i];if(!it)return;inp.value=it.v;list.hidden=true;inp.setAttribute('aria-expanded','false');pick(it);}
+    inp.addEventListener('input',show);inp.addEventListener('focus',function(){if(inp.value||src===streetSrc)show();});
+    inp.addEventListener('blur',function(){setTimeout(function(){list.hidden=true;inp.setAttribute('aria-expanded','false');},120);});
+    inp.addEventListener('keydown',function(e){e.stopPropagation();
+      if(e.key==='ArrowDown'){e.preventDefault();if(list.hidden)show();else if(items.length){sel=(sel+1)%items.length;mark();}}
+      else if(e.key==='ArrowUp'){e.preventDefault();if(items.length){sel=(sel-1+items.length)%items.length;mark();}}
+      else if(e.key==='Enter'){e.preventDefault();if(!list.hidden&&sel>=0)choose(sel);}
+      else if(e.key==='Escape'){if(!list.hidden){e.preventDefault();list.hidden=true;}else inp.blur();}});
+    return show;}
+  var T=$('msrT'),S=$('msrS');
+  function streetSrc(q){return msrStreets(q);}
+  combo(T,$('msrTL'),msrTowns,function(it){MSR.town=it.t;S.disabled=false;S.value='';var c=(msrIndex()[it.t.n]?Object.keys(msrIndex()[it.t.n]).length:0);S.placeholder=c?'cerca tra '+c+' vie':'nessuna via con nome';msrGoTown(it.t);setTimeout(function(){S.focus();},30);});
+  combo(S,$('msrSL'),streetSrc,function(it){msrGoStreet(it.v);S.blur();});
+  /* se si riscrive il paese, la via si azzera e si blocca finché non se ne sceglie uno */
+  T.addEventListener('input',function(){if(MSR.town&&msrNorm(T.value)!==msrNorm(MSR.town.n)){MSR.town=null;S.value='';S.disabled=true;S.placeholder='prima scegli il paese';}});
+  ['pointerdown','pointerup','wheel'].forEach(function(t){w.addEventListener(t,function(e){e.stopPropagation();});});}
+var msrBO=bmOpen;bmOpen=function(o){var r=msrBO.apply(this,arguments);try{if(o&&BM.on){msrUI();}}catch(e){}return r;};
+/* ===== FINE CERCA PAESE E VIA ===== */
 /* ================= FERENTINO: Sant'Agata con l'ITE, San Francesco con il «Martino Filetico», il Testamento di Aulo Quintilio Prisco, le porte della città =================
    Modelli fatti su misura dalle foto. Ognuno si sposta e si ruota in modalità God (Q/E) come le altre costruzioni. */
 var FER={def:{
