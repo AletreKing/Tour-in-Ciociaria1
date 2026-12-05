@@ -1537,8 +1537,8 @@ function townK(x,z){if(typeof selTown!=='function'||!NET||!NET.towns)return 0;va
 function netGround(x,z){var k=townK(x,z),g0=netGround0(x,z),kw=(gndTown(x,z)-.3)/.12;kw=kw<0?0:kw>1?1:kw*kw*(3-2*kw);if(kw>k)k=kw;if(k<=0)return g0;var ts=townSurf(x,z);if(!isFinite(ts))return g0;var tg=Math.min(ts-.3,TSCAP);
   if(tg>g0&&(tg-g0>9||(typeof WAT!=='undefined'&&WAT.ready&&watGround(x,z,1e5,false)<1e5-1)))return g0;   /* niente riempimenti nei fiumi, nelle cascate o nei burroni */
   var gr=g0+(tg-g0)*k;
-  /* niente voragini a bordo strada in paese: se il terreno è da 0,9 a 4,5 m sotto la carreggiata più vicina, sale a scarpata dolce verso di essa (i salti veri, oltre 4,5 m, restano) */
-  var npr=netProbe(x,z);if(npr){var ne=NET.E[npr.e];if(!ne.br&&!ne.tu){var off=npr.d-ne.half;if(off<4.5){var nry=netRoadY(npr),gap=nry-gr;if(gap>.9&&gap<4.5){var want=nry-.3-Math.max(0,off-1)*.5;if(want>gr)gr=gr+(want-gr)*k;}}}}
+  /* niente gradini a bordo strada in paese: se il terreno è da 0,9 a 2,5 m sotto la carreggiata, nei primi 2,5 m sale dolcemente fino al bordo (non nelle piazze e nei belvedere costruiti a mano) */
+  var npr=netProbe(x,z);if(npr&&!(typeof rpNoWall==='function'&&rpNoWall(x,z))){var ne=NET.E[npr.e];if(!ne.br&&!ne.tu){var off=npr.d-ne.half;if(off<2.5){var nry=netRoadY(npr),gap=nry-gr;if(gap>.9&&gap<2.5){var want=nry-.3-Math.max(0,off-.5)*(gap-.3)/2;if(want>gr)gr=gr+(want-gr)*k;}}}}
   return gr;}   /* in paese (anche nelle frazioni, dove le strade hanno il muro verticale) il terreno sale fin quasi al piano stradale */   /* in paese il terreno può solo scendere sotto le strade, mai salire sopra */
 function netGround0(x,z){
   var h=demH(x,z),G=NET.grid,P=NET.P,cx=Math.floor(x/NG),cz=Math.floor(z/NG),flat=1e9,soft=1e9,cap=1e9,lo=-1e9,hi=1e9,onR=false,i,j,k,a,p;
@@ -11246,7 +11246,7 @@ var watRF0=watRoadFix;watRoadFix=function(){var n=watRF0.apply(this,arguments);
   if(WAT.rf&&!WAT.tf&&WAT.R.length){WAT.tf=1;var m2=0;
     var FF=WAT.F||[];function nearF(x,z){for(var q=0;q<FF.length;q++)if(Math.abs(FF[q].x-x)<220&&Math.abs(FF[q].z-z)<220)return true;return false;}   /* vicino alle cascate vere non si tocca niente */
     WAT.R.forEach(function(R){if(R.k==='t')return;var ch=false,cap=R.half>3?.35:.25,NF=R.x.map(function(x,i){return nearF(x,R.z[i]);});
-      for(var i=0;i<R.x.length;i++){if(NF[i])continue;var t=terrH(R.x[i],R.z[i]);if(!isFinite(t))continue;if(R.y[i]>t+cap&&R.y[i]-t<12){R.y[i]=t+cap;ch=true;m2++;}}
+      for(var i=0;i<R.x.length;i++){if(NF[i])continue;var t=terrH(R.x[i],R.z[i]);if(!isFinite(t))continue;if(R.y[i]>t+cap&&R.y[i]-t<45){R.y[i]=t+cap;ch=true;m2++;}}
       if(ch){var m=1e9;for(var j=0;j<R.y.length;j++){if(NF[j]){m=R.y[j];continue;}m=Math.min(m,R.y[j]);R.y[j]=m;}}
       /* niente gradini: il dislivello si distribuisce a monte con una pendenza dolce (i fiumi larghi al 5%, i fossi al 12%; le cascate vere restano) */
       var g=R.half>3?.05:.12;for(var k=R.y.length-2;k>=0;k--){var ds=Math.max(1,R.s[k+1]-R.s[k]),dy=R.y[k]-R.y[k+1];if(NF[k]||(dy/ds>.35&&dy>3))continue;var lim=R.y[k+1]+g*ds;if(R.y[k]>lim){R.y[k]=lim;m2++;}}});
@@ -14010,30 +14010,54 @@ function rpCaduti(F,p,G){var o=ferKit(F,p),n=o.NU,P=o.P,S=[hc(0xc9c5b9),hc(0xb9b
   /* due alberi sull'aiuola, dietro */
   [-9,-13.5].forEach(function(a,i){var c=P(a,0,0),yt=hl(a,0);o.box(a-.18,a+.18,-.18,.18,yt-.1,yt+2.6,RC.bark);rpBlob(F,c[0],yt+4.2,c[2],2.0,2.1,RC.leaf,ferRnd(91+i));});
   return[[-6,0,10.2,2.9]].concat(rpCadExt(o,F,P,hl,y0,S,A0,A1,B));}
-/* le aiuole proseguono, senza monumento, fino in fondo all'isola tra le due strade: a ogni metro la larghezza segue lo spazio libero dalle carreggiate */
+/* le aiuole proseguono, senza monumento, fino in fondo all'isola tra le due strade: a ogni metro la larghezza segue lo spazio libero dalle carreggiate.
+   Nella parte bassa, la fontana del migrante: vasca esagonale di travertino */
 function rpCadExt(o,F,P,hl,y0,S,A0,A1,B){var OB=[];
   function free(a,b){var q=P(a,b,0),pr=netProbe(q[0],q[2]);return pr?pr.d-NET.E[pr.e].half-.5:99;}
   function side(a,sg){var w=0;for(var b=.25;b<=14;b+=.25){if(free(a,sg*b)<0)break;w=b;}return w;}
-  [-1,1].forEach(function(sg){var a=sg<0?A0:A1,prev=[-B,B],n=0,r=ferRnd(sg<0?331:337),lastT=0;
-    while(n<140){var a1=a+sg;if(free(a1,0)<0)break;var bl=-Math.min(side(a1,-1),12),br=Math.min(side(a1,1),12);if(br-bl<1.6)break;
-      bl=Math.max(bl,prev[0]-1.2);br=Math.min(br,prev[1]+1.2);   /* niente scalini bruschi tra una fetta e l'altra */
+  /* prima si misurano le fette, poi si costruisce */
+  var SL={};[-1,1].forEach(function(sg){var a=sg<0?A0:A1,prev=[-B,B],L=[];for(var n=0;n<140;n++){var a1=a+sg;if(free(a1,0)<0)break;var bl=-Math.min(side(a1,-1),12),br=Math.min(side(a1,1),12);if(br-bl<1.6)break;
+      bl=Math.max(bl,prev[0]-1.2);br=Math.min(br,prev[1]+1.2);L.push({a:a,a1:a1,p:prev,q:[bl,br]});prev=[bl,br];a=a1;}SL[sg]=L;});
+  /* la fontana nel tratto più basso, a qualche metro dalla punta, dove l'isola è larga almeno 6 m */
+  var FT=null;(function(){var best=null;[-1,1].forEach(function(sg){var L=SL[sg];for(var k=L.length-1;k>=0;k--){var f=L[k];if(f.q[1]-f.q[0]>=6.2&&L.length-k>=4){var m=(f.q[0]+f.q[1])/2,y=hl(f.a1,m);if(!best||y<best.y)best={a:f.a1,b:m,y:y};break;}}});FT=best;})();
+  [-1,1].forEach(function(sg){var L=SL[sg],r=ferRnd(sg<0?331:337),lastT=0,prev=[-B,B],aE=sg<0?A0:A1;
+    L.forEach(function(f,n){var a=f.a,a1=f.a1,bl=f.q[0],br=f.q[1];prev=f.p;
       var aa=Math.min(a,a1),ab=Math.max(a,a1),L0=sg<0?[bl,br]:prev,L1=sg<0?prev:[bl,br];
-      /* cordolo sui due lati e prato */
       [[L0[0],L1[0],-1],[L0[1],L1[1],1]].forEach(function(q){var i0=q[0]-q[2]*.15,i1=q[1]-q[2]*.15;
         o.Q([P(aa,q[0],hl(aa,q[0])-.5),P(ab,q[1],hl(ab,q[1])-.5),P(ab,q[1],hl(ab,q[1])),P(aa,q[0],hl(aa,q[0]))],q[2]<0?o.MV:o.NV,S[1]);
         o.Q([P(aa,q[0],hl(aa,q[0])),P(ab,q[1],hl(ab,q[1])),P(ab,i1,hl(ab,i1)),P(aa,i0,hl(aa,i0))],[0,1,0],S[2]);});
       var c0=(L0[0]+L0[1])/2,c1=(L1[0]+L1[1])/2;
       [[L0[0]+.15,c0,L1[0]+.15,c1],[c0,L0[1]-.15,c1,L1[1]-.15]].forEach(function(q,k){o.Q([P(aa,q[0],hl(aa,q[0])+.01),P(ab,q[2],hl(ab,q[2])+.01),P(ab,q[3],hl(ab,q[3])+.01),P(aa,q[1],hl(aa,q[1])+.01)],[0,1,0],k?RC.grass:RC.grassD);});
-      /* alberi ogni 6-7 m, cespugli fioriti in mezzo */
-      var mid=(bl+br)/2,wd=br-bl,dd=Math.abs(a1-(sg<0?A0:A1));
-      if(dd-lastT>=6.5&&wd>2.4){lastT=dd;var c=P(a1,mid,0),yt=hl(a1,mid);o.box(a1-.16,a1+.16,mid-.16,mid+.16,yt-.1,yt+2.3,RC.bark);var rr=Math.min(2.0,wd/2+.4);rpBlob(F,c[0],yt+3.7,c[2],rr,1.9,RC.leaf,ferRnd(400+n));}
-      else if(dd%3===0&&wd>1.8){var c2=P(a1,mid+(r()-.5)*(wd-1.4),0),y2=hl(a1,mid);rpBlob(F,c2[0],y2+.45,c2[2],.55,.45,r()<.5?[hc(0x4f7a3a),hc(0xd45c8c)]:[hc(0x4b7337),hc(0xe8c547)],ferRnd(500+n));}
+      var mid=(bl+br)/2,wd=br-bl,dd=Math.abs(a1-(sg<0?A0:A1)),nearF=FT&&Math.abs(a1-FT.a)<5.5;
+      if(!nearF&&dd-lastT>=6.5&&wd>2.4){lastT=dd;var c=P(a1,mid,0),yt=hl(a1,mid);o.box(a1-.16,a1+.16,mid-.16,mid+.16,yt-.1,yt+2.3,RC.bark);var rr=Math.min(2.0,wd/2+.4);rpBlob(F,c[0],yt+3.7,c[2],rr,1.9,RC.leaf,ferRnd(400+n));}
+      else if(!nearF&&dd%3===0&&wd>1.8){var c2=P(a1,mid+(r()-.5)*(wd-1.4),0),y2=hl(a1,mid);rpBlob(F,c2[0],y2+.45,c2[2],.55,.45,r()<.5?[hc(0x4f7a3a),hc(0xd45c8c)]:[hc(0x4b7337),hc(0xe8c547)],ferRnd(500+n));}
       if(n%4===0)OB.push([a1-sg*2,mid,2.2,wd/2]);
-      prev=[bl,br];a=a1;n++;}
-    /* testata in fondo */
-    var aE=a;o.Q([P(aE,prev[0],hl(aE,prev[0])-.5),P(aE,prev[1],hl(aE,prev[1])-.5),P(aE,prev[1],hl(aE,prev[1])),P(aE,prev[0],hl(aE,prev[0]))],sg>0?o.NU:o.MU,S[1]);});
+      prev=[bl,br];aE=a1;});
+    o.Q([P(aE,prev[0],hl(aE,prev[0])-.5),P(aE,prev[1],hl(aE,prev[1])-.5),P(aE,prev[1],hl(aE,prev[1])),P(aE,prev[0],hl(aE,prev[0]))],sg>0?o.NU:o.MU,S[1]);});
+  if(FT)OB.push(rpMigrante(o,F,P,hl,FT));
   return OB;}
-
+/* fontana del migrante: vasca esagonale di travertino su un basamento rastremato, acqua, vaschetta ottagonale al centro;
+   dietro, su una pedana con la siepe, il posto della scultura (resa come una stele bianca semplice) */
+function rpMigrante(o,F,P,hl,FT){var A=FT.a,Bc=FT.b,y=FT.y,TV=[hc(0xe6e1d3),hc(0xd3cdbd),hc(0xf0ece2),hc(0xc2bba9)],R=2.6,H=.75,N=6;
+  function hx(r,k,rot){var t=Math.PI*2*k/N+(rot||0);return[A+Math.cos(t)*r,Bc+Math.sin(t)*r];}
+  /* basamento rastremato e bordo della vasca */
+  for(var k=0;k<N;k++){var a=hx(R*.82,k),b=hx(R*.82,k+1),c=hx(R,k),d=hx(R,k+1),nx=Math.cos(Math.PI*2*(k+.5)/N),nz=Math.sin(Math.PI*2*(k+.5)/N);
+    o.Q([P(a[0],a[1],y-.3),P(b[0],b[1],y-.3),P(d[0],d[1],y+H*.55),P(c[0],c[1],y+H*.55)],[nx,0,nz],TV[1]);
+    o.Q([P(c[0],c[1],y+H*.55),P(d[0],d[1],y+H*.55),P(d[0],d[1],y+H),P(c[0],c[1],y+H)],[nx,0,nz],TV[0]);
+    var ci=hx(R-.32,k),di=hx(R-.32,k+1);o.Q([P(c[0],c[1],y+H),P(d[0],d[1],y+H),P(di[0],di[1],y+H),P(ci[0],ci[1],y+H)],[0,1,0],TV[2]);
+    o.Q([P(ci[0],ci[1],y+H),P(di[0],di[1],y+H),P(di[0],di[1],y+H-.25),P(ci[0],ci[1],y+H-.25)],[-nx,0,-nz],TV[3]);
+    /* l'acqua */
+    o.Q([P(A,Bc,y+H-.12),P(ci[0],ci[1],y+H-.12),P(di[0],di[1],y+H-.12),P(A,Bc,y+H-.12)],[0,1,0],hc(0x5d9fb3));}
+  /* vaschetta ottagonale al centro, appena sopra l'acqua */
+  var M=8,r1=.75;for(var k2=0;k2<M;k2++){var t0=Math.PI*2*k2/M,t1=Math.PI*2*(k2+1)/M,e0=[A+Math.cos(t0)*r1,Bc+Math.sin(t0)*r1],e1=[A+Math.cos(t1)*r1,Bc+Math.sin(t1)*r1],i0=[A+Math.cos(t0)*(r1-.18),Bc+Math.sin(t0)*(r1-.18)],i1=[A+Math.cos(t1)*(r1-.18),Bc+Math.sin(t1)*(r1-.18)];
+    o.Q([P(e0[0],e0[1],y+H-.12),P(e1[0],e1[1],y+H-.12),P(e1[0],e1[1],y+H+.12),P(e0[0],e0[1],y+H+.12)],[Math.cos((t0+t1)/2),0,Math.sin((t0+t1)/2)],TV[1]);
+    o.Q([P(e0[0],e0[1],y+H+.12),P(e1[0],e1[1],y+H+.12),P(i1[0],i1[1],y+H+.12),P(i0[0],i0[1],y+H+.12)],[0,1,0],TV[2]);}
+  /* pedana dietro la vasca, verso il monte, con la siepe e la stele */
+  var up=hl(A+3.4,Bc)>hl(A-3.4,Bc)?1:-1,ap=A+up*(R+1.3);
+  o.box(ap-1.1,ap+1.1,Bc-1.8,Bc+1.8,y-.3,y+.55,TV[1]);
+  for(var s=-1;s<=1;s+=2)rpBlob(F,P(ap,Bc+s*2.4,0)[0],y+.6,P(ap,Bc+s*2.4,0)[2],.6,.55,[hc(0x3f6b33),hc(0x4d7a3c)],ferRnd(612+s));
+  o.box(ap-.35,ap+.35,Bc-.55,Bc+.55,y+.55,y+3.1,TV[2]);o.box(ap-.42,ap+.42,Bc-.62,Bc+.62,y+.55,y+.75,TV[3]);
+  return[A,Bc,R+.2,R+.2];}
 /* ---------- porte del castrum: arco in conci di pietra chiara nel muro intonacato, casa sopra, passaggio voltato ---------- */
 function rpGate(F,p,G,opt){var o=ferKit(F,p),g0=gndY(p.x,p.z)+p.dy,Q=ferGround(p,2.5,6.5,0),y0=Math.min(Q.y0,g0-1.5),w=opt.w,R=w/2,tS=g0+opt.imp,Ro=R+.62,r=ferRnd(opt.seed),
   TB=[hc(0xe9e6de),hc(0xc9c4b7),hc(0xf2f0ea),hc(0xb9b4a6)],L=opt.len,top=g0+opt.h,face={c:opt.plas};
@@ -14061,8 +14085,14 @@ function rpSubiaco(F,p,G){var o=ferKit(F,p),g0=gndY(p.x,p.z)+p.dy,y0=g0-.8,n=o.N
    asse u: dalla strada verso la valle (0 = bordo della strada); asse v: lungo il viale. Il piano sta alla quota della strada (ci si cammina e ci si parcheggia). */
 var RPBV={L:68,U:14,T:5.1,W0:6.2,cache:null,fest:null,naz:null,lamps:[]};
 function rpBelvFrame(){var e=plAll('F').filter(function(e){return e.pk==='F:ripi-belvedere';})[0];if(!e)return null;var p=plPos(e.o),key=p.x+','+p.z+','+p.ux+','+p.uz+','+p.dy;
-  if(RPBV.cache&&RPBV.cache.key===key)return RPBV.cache;var Y=[];for(var b=-RPBV.L-2;b<=RPBV.L+2.01;b+=2){var x=p.x-p.uz*b-p.ux*1.2,z=p.z+p.ux*b-p.uz*1.2;Y.push(rpGnd0(x,z)+p.dy);}
-  RPBV.cache={key:key,p:p,Y:Y};return RPBV.cache;}
+  if(RPBV.cache&&RPBV.cache.key===key)return RPBV.cache;var Y=[];for(var b=-RPBV.L-2;b<=RPBV.L+2.01;b+=2){var x=p.x-p.uz*b-p.ux*1.2,z=p.z+p.ux*b-p.uz*1.2,pr=netProbe(x,z);
+    /* il piano sta alla quota del viale (la carreggiata vera), non del terreno lì accanto che il rilievo fa ondulato */
+    Y.push((pr&&pr.d<NET.E[pr.e].half+14?netRoadY(pr):rpGnd0(x,z))+p.dy);}
+  /* due passate di media: niente gradini tra un tratto e l'altro */
+  for(var it=0;it<2;it++){var Y2=Y.slice();for(var i=1;i<Y.length-1;i++)Y2[i]=(Y[i-1]+2*Y[i]+Y[i+1])/4;Y=Y2;}
+  /* il belvedere parte dal bordo della carreggiata: in mezzo non resta una striscia di terreno più bassa */
+  var p0=netProbe(p.x,p.z),a0=p0?Math.min(.2,-(p0.d-NET.E[p0.e].half)+.15):.2;
+  RPBV.cache={key:key,p:p,Y:Y,a0:a0};return RPBV.cache;}
 function rpBelvY(C,b){var f=(b+RPBV.L+2)/2,i=Math.max(0,Math.min(C.Y.length-2,Math.floor(f))),t=Math.max(0,Math.min(1,f-i));return C.Y[i]+(C.Y[i+1]-C.Y[i])*t;}
 var RPBVTX=null;
 function rpBelvTex(){if(RPBVTX)return RPBVTX;var c=document.createElement('canvas');c.width=c.height=256;var x=c.getContext('2d'),r=ferRnd(2626);x.fillStyle='#d6d0c2';x.fillRect(0,0,256,256);
@@ -14074,7 +14104,7 @@ function rpBelvedere(F,p,G){var o=ferKit(F,p),P=o.P,C=rpBelvFrame(),L=RPBV.L,U=R
   /* piano: posti auto (asfalto) fino agli alberi, poi il pavimento chiaro del belvedere */
   var PT=[],UV=[],I=[],k=0,S=2;
   for(var b2=-L;b2<L-.01;b2+=S){var y0=rpBelvY(C,b2)+.25,y1=rpBelvY(C,b2+S)+.25;
-    o.Q([P(.2,b2,y0),P(RPBV.W0,b2,y0),P(RPBV.W0,b2+S,y1),P(.2,b2+S,y1)],[0,1,0],RC.asph);
+    o.Q([P(C.a0,b2,y0),P(RPBV.W0,b2,y0),P(RPBV.W0,b2+S,y1),P(C.a0,b2+S,y1)],[0,1,0],RC.asph);
     [P(RPBV.W0,b2,y0+.02),P(U,b2,y0+.02),P(U,b2+S,y1+.02),P(RPBV.W0,b2+S,y1+.02)].forEach(function(q){PT.push(q[0],q[1],q[2]);});
     UV.push(b2/2.6,RPBV.W0/2.6,b2/2.6,U/2.6,(b2+S)/2.6,U/2.6,(b2+S)/2.6,RPBV.W0/2.6);I.push(k,k+2,k+1,k,k+3,k+2);k+=4;
     /* muro di sostegno sulla valle e cordolo tra posti auto e belvedere */
@@ -14084,7 +14114,7 @@ function rpBelvedere(F,p,G){var o=ferKit(F,p),P=o.P,C=rpBelvFrame(),L=RPBV.L,U=R
   var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(PT,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));geo.setIndex(I);geo.computeVertexNormals();
   var pm=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:rpBelvTex(),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));pm.raycast=function(){};G.push(pm);
   /* testate */
-  [-L,L].forEach(function(b){var y=rpBelvY(C,b)+.25;o.Q([P(.2,b,yb),P(U+.3,b,yb),P(U+.3,b,y),P(.2,b,y)],b<0?o.MV:o.NV,RC.stoneD);});
+  [-L,L].forEach(function(b){var y=rpBelvY(C,b)+.25;o.Q([P(C.a0,b,yb),P(U+.3,b,yb),P(U+.3,b,y),P(C.a0,b,y)],b<0?o.MV:o.NV,RC.stoneD);});
   /* ringhiera: montanti e corrimano */
   for(var b3=-L;b3<=L;b3+=.5){var y3=rpBelvY(C,b3)+.25;o.box(U+.05,U+.13,b3-.02,b3+.02,y3+.55,y3+1.15,RC.iron);}
   for(var b4=-L;b4<L-.01;b4+=S){var ya=rpBelvY(C,b4)+.25,yc=rpBelvY(C,b4+S)+.25;o.Q([P(U+.02,b4,ya+1.12),P(U+.02,b4+S,yc+1.12),P(U+.16,b4+S,yc+1.12),P(U+.16,b4,ya+1.12)],[0,1,0],RC.iron);
@@ -14136,7 +14166,7 @@ function rpFestTick(){var g=RPBV.fest;if(!g)return;var on=typeof FST!=='undefine
 
 /* ---------- il piano del belvedere: chi cammina o parcheggia sta alla quota della strada ---------- */
 var rpGnd0=gndY;
-gndY=function(x,z,yref){var g=rpGnd0(x,z,yref);var C=RPBV.cache;if(!C)return g;var p=C.p,dx=x-p.x,dz=z-p.z,a=dx*p.ux+dz*p.uz;if(a<.25||a>RPBV.U+.1)return g;var b=-dx*p.uz+dz*p.ux;if(b<-RPBV.L||b>RPBV.L)return g;
+gndY=function(x,z,yref){var g=rpGnd0(x,z,yref);var C=RPBV.cache;if(!C)return g;var p=C.p,dx=x-p.x,dz=z-p.z,a=dx*p.ux+dz*p.uz;if(a<(C.a0!=null?C.a0:.25)||a>RPBV.U+.1)return g;var b=-dx*p.uz+dz*p.ux;if(b<-RPBV.L||b>RPBV.L)return g;
   var y=rpBelvY(C,b)+.25;return y>g?y:g;};
 
 /* ---------- la chiesa generica del SS. Salvatore lascia il posto a quella fatta dalla foto (con lo stesso spostamento fatto in modalità God) ---------- */
