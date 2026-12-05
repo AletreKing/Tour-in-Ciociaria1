@@ -14281,7 +14281,7 @@ var rpNx0=ntrNext;ntrNext=function(t){if(t.type!=='truck')return rpNx0(t);
 /* niente muretti della strada davanti a Sant'Agostino: dal sagrato si scende in piazza solo con gli scalini */
 
 function rpAgoNoWall(x,z){var e=plAll('F').filter(function(e){return e.pk==='F:ripi-agostino';})[0];if(!e)return false;var p=plPos(e.o),dx=x-p.x,dz=z-p.z,a=dx*p.ux+dz*p.uz,b=-dx*p.uz+dz*p.ux;return a>3&&a<16&&b>-16&&b<16;}
-function rpNoWall(x,z){try{if(rpAgoNoWall(x,z))return true;var C=RPBV.cache||rpBelvFrame();if(!C)return false;var p=C.p,dx=x-p.x,dz=z-p.z,a=dx*p.ux+dz*p.uz,b=-dx*p.uz+dz*p.ux;return a>-3&&a<RPBV.U&&b>-RPBV.L-2&&b<RPBV.L+2;}catch(e){return false;}}
+function rpNoWall(x,z){try{if(rpAgoNoWall(x,z))return true;var C=RPBV.cache||rpBelvFrame();if(!C)return false;var p=C.p,dx=x-p.x,dz=z-p.z,a=dx*p.ux+dz*p.uz,b=-dx*p.uz+dz*p.ux;return a>Math.min(-3,(C.a0!=null?C.a0:0)-2.5)&&a<RPBV.U&&b>-RPBV.L-2&&b<RPBV.L+2;}catch(e){return false;}}
 /* ================= CROCI LUMINOSE: si vedono fino a 5 km (oltre si spengono piano); nel periodo di Natale diventano alberi di Natale con le luci colorate ================= */
 var CRXR=5000,CRXT=null,CRXTM=null;
 function crxTreeGeo(){var B=new GB(),Ls=[new GB(),new GB(),new GB()],S=new GB(),c=hc(0xffffff),r=ferRnd(1225),N=10;
