@@ -1536,7 +1536,10 @@ function townSurf(x,z){
 function townK(x,z){if(typeof selTown!=='function'||!NET||!NET.towns)return 0;var tw=selTown(x,z);if(tw[1]<1)return 0;var f=(tw[0]-.42)/.14;f=f<0?0:f>1?1:f;return f*f*(3-2*f);}
 function netGround(x,z){var k=townK(x,z),g0=netGround0(x,z),kw=(gndTown(x,z)-.3)/.12;kw=kw<0?0:kw>1?1:kw*kw*(3-2*kw);if(kw>k)k=kw;if(k<=0)return g0;var ts=townSurf(x,z);if(!isFinite(ts))return g0;var tg=Math.min(ts-.3,TSCAP);
   if(tg>g0&&(tg-g0>9||(typeof WAT!=='undefined'&&WAT.ready&&watGround(x,z,1e5,false)<1e5-1)))return g0;   /* niente riempimenti nei fiumi, nelle cascate o nei burroni */
-  return g0+(tg-g0)*k;}   /* in paese (anche nelle frazioni, dove le strade hanno il muro verticale) il terreno sale fin quasi al piano stradale */   /* in paese il terreno può solo scendere sotto le strade, mai salire sopra */
+  var gr=g0+(tg-g0)*k;
+  /* niente voragini a bordo strada in paese: se il terreno è da 0,9 a 4,5 m sotto la carreggiata più vicina, sale a scarpata dolce verso di essa (i salti veri, oltre 4,5 m, restano) */
+  var npr=netProbe(x,z);if(npr){var ne=NET.E[npr.e];if(!ne.br&&!ne.tu){var off=npr.d-ne.half;if(off<4.5){var nry=netRoadY(npr),gap=nry-gr;if(gap>.9&&gap<4.5){var want=nry-.3-Math.max(0,off-1)*.5;if(want>gr)gr=gr+(want-gr)*k;}}}}
+  return gr;}   /* in paese (anche nelle frazioni, dove le strade hanno il muro verticale) il terreno sale fin quasi al piano stradale */   /* in paese il terreno può solo scendere sotto le strade, mai salire sopra */
 function netGround0(x,z){
   var h=demH(x,z),G=NET.grid,P=NET.P,cx=Math.floor(x/NG),cz=Math.floor(z/NG),flat=1e9,soft=1e9,cap=1e9,lo=-1e9,hi=1e9,onR=false,i,j,k,a,p;
   for(i=-1;i<=1;i++)for(j=-1;j<=1;j++){
@@ -13976,10 +13979,10 @@ function rpCaduti(F,p,G){var o=ferKit(F,p),n=o.NU,P=o.P,S=[hc(0xc9c5b9),hc(0xb9b
   /* aiuola: cordolo di pietra e prato, a fette di 1 m lungo l'asse */
   var AS=[];for(var a=A0;a<A1-.01;a+=1)AS.push([a,Math.min(a+1,A1)]);
   AS.forEach(function(q){var a0=q[0],a1=q[1];[-B,B].forEach(function(b){var bi=b<0?-B+.15:B-.15;
-      o.Q([P(a0,b,y0),P(a1,b,y0),P(a1,b,hl(a1,b)),P(a0,b,hl(a0,b))],b<0?o.MV:o.NV,S[1]);
+      o.Q([P(a0,b,hl(a0,b)-.5),P(a1,b,hl(a1,b)-.5),P(a1,b,hl(a1,b)),P(a0,b,hl(a0,b))],b<0?o.MV:o.NV,S[1]);
       o.Q([P(a0,b,hl(a0,b)),P(a1,b,hl(a1,b)),P(a1,bi,hl(a1,bi)),P(a0,bi,hl(a0,bi))],[0,1,0],S[2]);});
     for(var k=0;k<2;k++){var b0=-B+.15+k*(B-.15),b1=b0+(B-.15);o.Q([P(a0,b0,hl(a0,b0)+.01),P(a1,b0,hl(a1,b0)+.01),P(a1,b1,hl(a1,b1)+.01),P(a0,b1,hl(a0,b1)+.01)],[0,1,0],k?RC.grass:RC.grassD);}});
-  [A0,A1].forEach(function(a){for(var k=0;k<2;k++){var b0=-B+k*B,b1=b0+B;o.Q([P(a,b0,y0),P(a,b1,y0),P(a,b1,hl(a,b1)),P(a,b0,hl(a,b0))],a>0?n:o.MU,S[1]);}});
+  [A0,A1].forEach(function(a){for(var k=0;k<2;k++){var b0=-B+k*B,b1=b0+B;o.Q([P(a,b0,hl(a,b0)-.5),P(a,b1,hl(a,b1)-.5),P(a,b1,hl(a,b1)),P(a,b0,hl(a,b0))],a>0?n:o.MU,S[1]);}});
   /* paletti e catene, ognuno alla quota del prato */
   var PO=[];for(var a=-15.6;a<=4.01;a+=2.2)PO.push([a,-2.6],[a,2.6]);for(var b0=-1.3;b0<=1.31;b0+=1.3)PO.push([4.03,b0],[-15.73,b0]);
   PO.forEach(function(q){var y=hl(q[0],q[1]);o.box(q[0]-.13,q[0]+.13,q[1]-.13,q[1]+.13,y-.1,y+.6,S[2]);});
@@ -14017,7 +14020,7 @@ function rpCadExt(o,F,P,hl,y0,S,A0,A1,B){var OB=[];
       var aa=Math.min(a,a1),ab=Math.max(a,a1),L0=sg<0?[bl,br]:prev,L1=sg<0?prev:[bl,br];
       /* cordolo sui due lati e prato */
       [[L0[0],L1[0],-1],[L0[1],L1[1],1]].forEach(function(q){var i0=q[0]-q[2]*.15,i1=q[1]-q[2]*.15;
-        o.Q([P(aa,q[0],y0),P(ab,q[1],y0),P(ab,q[1],hl(ab,q[1])),P(aa,q[0],hl(aa,q[0]))],q[2]<0?o.MV:o.NV,S[1]);
+        o.Q([P(aa,q[0],hl(aa,q[0])-.5),P(ab,q[1],hl(ab,q[1])-.5),P(ab,q[1],hl(ab,q[1])),P(aa,q[0],hl(aa,q[0]))],q[2]<0?o.MV:o.NV,S[1]);
         o.Q([P(aa,q[0],hl(aa,q[0])),P(ab,q[1],hl(ab,q[1])),P(ab,i1,hl(ab,i1)),P(aa,i0,hl(aa,i0))],[0,1,0],S[2]);});
       var c0=(L0[0]+L0[1])/2,c1=(L1[0]+L1[1])/2;
       [[L0[0]+.15,c0,L1[0]+.15,c1],[c0,L0[1]-.15,c1,L1[1]-.15]].forEach(function(q,k){o.Q([P(aa,q[0],hl(aa,q[0])+.01),P(ab,q[2],hl(ab,q[2])+.01),P(ab,q[3],hl(ab,q[3])+.01),P(aa,q[1],hl(aa,q[1])+.01)],[0,1,0],k?RC.grass:RC.grassD);});
@@ -14028,7 +14031,7 @@ function rpCadExt(o,F,P,hl,y0,S,A0,A1,B){var OB=[];
       if(n%4===0)OB.push([a1-sg*2,mid,2.2,wd/2]);
       prev=[bl,br];a=a1;n++;}
     /* testata in fondo */
-    var aE=a;o.Q([P(aE,prev[0],y0),P(aE,prev[1],y0),P(aE,prev[1],hl(aE,prev[1])),P(aE,prev[0],hl(aE,prev[0]))],sg>0?o.NU:o.MU,S[1]);});
+    var aE=a;o.Q([P(aE,prev[0],hl(aE,prev[0])-.5),P(aE,prev[1],hl(aE,prev[1])-.5),P(aE,prev[1],hl(aE,prev[1])),P(aE,prev[0],hl(aE,prev[0]))],sg>0?o.NU:o.MU,S[1]);});
   return OB;}
 
 /* ---------- porte del castrum: arco in conci di pietra chiara nel muro intonacato, casa sopra, passaggio voltato ---------- */
