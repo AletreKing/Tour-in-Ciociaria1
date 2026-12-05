@@ -4290,7 +4290,7 @@ function mirrorPass(){
   mirrorCam.position.set(X+s*mz,my,Z+c*mz);mirrorCam.lookAt(X-s*40,my-1.5,Z-c*40);
   carG.visible=false;renderer.setRenderTarget(mirrorRT);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);carG.visible=true;
 }
-function toggleCam(){if(typeof PW!=='undefined'&&PW.on){PW.fp=!PW.fp;pwBarSync();return;}if(WALK.on){WALK.tp=!WALK.tp;try{localStorage.setItem('au_walktp',WALK.tp?'1':'0');}catch(e){}$('btnCam').textContent=WALK.tp?'3ª persona':'1ª persona';return;}camMode=1-camMode;$('btnCam').textContent=camMode?'Abitacolo':'Esterna';ext.visible=!camMode;cockpit.visible=!!camMode;game.classList.toggle('cock',camMode===1);if(camMode)gaugeDraw();}
+function toggleCam(){CSM.ok=0;if(typeof PW!=='undefined'&&PW.on){PW.fp=!PW.fp;pwBarSync();return;}if(WALK.on){WALK.tp=!WALK.tp;try{localStorage.setItem('au_walktp',WALK.tp?'1':'0');}catch(e){}$('btnCam').textContent=WALK.tp?'3ª persona':'1ª persona';return;}camMode=1-camMode;$('btnCam').textContent=camMode?'Abitacolo':'Esterna';ext.visible=!camMode;cockpit.visible=!!camMode;game.classList.toggle('cock',camMode===1);if(camMode)gaugeDraw();}
 var orbit=.9,shake=0,vw=1,vh=1,MCH=0,MREL={k:''};
 /* nel menu: se l'auto sta in un vicolo dove la telecamera non può girarle intorno, la si sposta poco lontano, in un punto più largo */
 function menuRelocate(){
@@ -4301,6 +4301,7 @@ function menuRelocate(){
   placeCar(NET.nx[best],NET.nz[best],th);car.vx=car.vz=0;car.gy=car.y=netY(car.x,car.z);OX=car.x;OZ=car.z;netSync(true);WHL.t=0;
   MREL.done=MREL.k=Math.round(car.x/50)+','+Math.round(car.z/50);
 }
+var CSM={ok:0,x:0,y:0,z:0};
 function cameraTick(dt){
   var s=Math.sin(car.th),c=Math.cos(car.th),sp=Math.hypot(car.vx,car.vz),cy=car.y,X=car.x-OX,Z=car.z-OZ;
   var aspect=camera.aspect;
@@ -4332,7 +4333,12 @@ function cameraTick(dt){
     if(world==='net'){var cpr=netProbe(car.x,car.z),ctu=cpr&&NET.E[cpr.e].tu&&cpr.d<NET.E[cpr.e].half+2;if(!ctu){var ct=terrH(cxp+OX,czp+OZ),cs2=selH(cxp+OX,czp+OZ);cgy=Math.max(cgy,Math.min(ct+1.1,cy+9),isFinite(cs2)?Math.min(cs2+1.2,cy+9):-1e9);}}
     if(world==='net'&&!ctu){for(var cf=.3;cf<.95;cf+=.2){var sxp=X+(cxp-X)*cf+OX,szp=Z+(czp-Z)*cf+OZ,sh=Math.max(netY(sxp,szp),terrH(sxp,szp)),ss=selH(sxp,szp);if(isFinite(ss))sh=Math.max(sh,ss);
       var need=cy+1.15+(sh+.5-cy-1.15)/cf;if(need>cgy)cgy=Math.min(need,cy+10);}}
-    camera.position.set(cxp,Math.max(cgy,cy+2.7-look.pitch*5)+SEAT.out,czp);
+    /* la telecamera esterna non salta più: quando la giri attorno all'auto incontra muri, case e scarpate e il punto calcolato cambia di colpo;
+       ora lo raggiunge in modo morbido (in coordinate assolute, così lo spostamento dell'origine del mondo non conta) */
+    var tY=Math.max(cgy,cy+2.7-look.pitch*5)+SEAT.out,tx=cxp+OX,tz=czp+OZ;
+    if(!CSM.ok||Math.hypot(CSM.x-tx,CSM.z-tz)>25||Math.abs(CSM.y-tY)>15){CSM.x=tx;CSM.y=tY;CSM.z=tz;CSM.ok=1;}
+    else{var kh=Math.min(1,dt*7),kv=Math.min(1,dt*(tY>CSM.y?9:4));CSM.x+=(tx-CSM.x)*kh;CSM.z+=(tz-CSM.z)*kh;CSM.y+=(tY-CSM.y)*kv;if(CSM.y<tY-1.2)CSM.y=tY-1.2;}
+    camera.position.set(CSM.x-OX,CSM.y,CSM.z-OZ);
     camera.lookAt(X+s*3.5*kf,cy+1.15+SEAT.out*.3,Z+c*3.5*kf);
     camera.fov=(aspect<1?78:60)+Math.min(16,sp*.2);
   }
