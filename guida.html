@@ -14315,7 +14315,31 @@ function netStepFix(){if(!NET||NET.stepFix)return;NET.stepFix=1;var P=NET.P,E=NE
   Object.keys(touched).forEach(function(k){var e=E[+k];if(!eFree(e))return;var da=NET.ny[e.a]-P.y0[e.p0],db=NET.ny[e.b]-P.y1[e.p1-1];if(Math.abs(da)<.01&&Math.abs(db)<.01)return;
     var s0=P.s0[e.p0],L=(P.s1[e.p1-1]-s0)||1;for(var q=e.p0;q<e.p1;q++){var t0=(P.s0[q]-s0)/L,t1=(P.s1[q]-s0)/L;P.y0[q]+=da+(db-da)*t0;P.y1[q]+=da+(db-da)*t1;}fixed++;});
   NET.stepFixed=fixed;NET.gradeFix=0;netGradeFix();}
-var rpNL0=netLoad;netLoad=function(){var r=rpNL0.apply(this,arguments);try{netSpikeFix();}catch(e){}try{netStepFix();}catch(e){}return r;};
+/* carreggiate che si sovrappongono (corsie di immissione, rampe accanto alla strada principale): la strada "minore" prende la quota della principale
+   dove i due nastri si toccano; la correzione si spegne in 40 m lungo la strada e vicino ai suoi capi, così gli incroci restano allineati.
+   Si fa per ultima, dopo tutte le altre sistemazioni delle quote */
+function netOvlFix(){if(!NET||NET.ovlFix)return;NET.ovlFix=1;var P=NET.P,E=NET.E,G=new Map(),C=60,q,o,PRI=function(e){return(e.link?10:0)+e.cls;};
+  for(q=0;q<P.e.length;q++){var k=Math.floor((P.x0[q]+P.x1[q])/2/C)+','+Math.floor((P.z0[q]+P.z1[q])/2/C);if(!G.has(k))G.set(k,[]);G.get(k).push(q);}
+  function cl(px,pz,x0,z0,x1,z1){var vx=x1-x0,vz=z1-z0,L=vx*vx+vz*vz||1e-9,t=Math.max(0,Math.min(1,((px-x0)*vx+(pz-z0)*vz)/L));return[Math.hypot(x0+vx*t-px,z0+vz*t-pz),t];}
+  /* si procede dalla strada più importante alla meno importante: ognuna si adegua solo a strade già sistemate */
+  var ord=E.map(function(e,i){return i;}).filter(function(i){var e=E[i];return !e.tu&&!e.br&&e.p1>e.p0;}).sort(function(a,b){return PRI(E[b])-PRI(E[a])||(E[a].len||0)-(E[b].len||0);}).reverse(),nfix=0;
+  ord.forEach(function(ei){var e=E[ei],list=[];
+    for(q=e.p0;q<e.p1;q++)for(var en=0;en<=1;en+=.25){var x=P.x0[q]+(P.x1[q]-P.x0[q])*en,z=P.z0[q]+(P.z1[q]-P.z0[q])*en,y=P.y0[q]+(P.y1[q]-P.y0[q])*en,gx=Math.floor(x/C),gz=Math.floor(z/C),best=null;
+      for(var i2=-1;i2<=1;i2++)for(var j2=-1;j2<=1;j2++){var ga=G.get((gx+i2)+','+(gz+j2));if(!ga)continue;
+        for(var k2=0;k2<ga.length;k2++){o=ga[k2];var fi=P.e[o];if(fi===ei)continue;var f=E[fi];if(f.tu||f.br)continue;
+          if(PRI(f)>PRI(e)||(PRI(f)===PRI(e)&&(f.len||0)<=(e.len||0)))continue;   /* comanda la strada più importante (a pari grado, la più lunga) */
+          var r=cl(x,z,P.x0[o],P.z0[o],P.x1[o],P.z1[o]);if(r[0]>(e.half+f.half)*.85)continue;var yo=P.y0[o]+(P.y1[o]-P.y0[o])*r[1],dy=yo-y;
+          if(Math.abs(dy)<.15||Math.abs(dy)>6)continue;if(!best||r[0]<best[0])best=[r[0],dy];}}
+      if(best)list.push([P.s0[q]+(P.s1[q]-P.s0[q])*en,best[1]]);}
+    if(!list.length)return;nfix++;var s0=P.s0[e.p0],L=(P.s1[e.p1-1]-s0)||1;
+    /* correzione: dove c'è sovrapposizione vale il dislivello misurato, fuori si spegne in 25 m; ai capi del tratto (10 m) resta ferma */
+    function at(sv){var v=0,bw=0;for(var m=0;m<list.length;m++){var w=Math.max(0,1-Math.abs(sv-list[m][0])/25);if(w>bw+1e-6||(Math.abs(w-bw)<1e-6&&Math.abs(list[m][1])>Math.abs(v))){bw=w;v=list[m][1];}}var ed=Math.min(sv-s0,s0+L-sv);return v*bw*Math.max(0,Math.min(1,ed/10));}
+    for(var pp=e.p0;pp<e.p1;pp++){P.y0[pp]+=at(P.s0[pp]);P.y1[pp]+=at(P.s1[pp]);}});
+  var Q={size:nfix};
+  NET.ovlFixed=Q.size;}
+var rpNL0=netLoad;netLoad=function(){var r=rpNL0.apply(this,arguments);try{netSpikeFix();}catch(e){}try{netStepFix();}catch(e){}try{netOvlFix();}catch(e){}return r;};
+/* quando arrivano i fiumi il gioco risistema alcune quote: le carreggiate sovrapposte si riallineano dopo */
+var ovlWR0=watRoadFix;watRoadFix=function(){var n=ovlWR0.apply(this,arguments);try{if(NET){NET.ovlFix=0;netOvlFix();}}catch(e){}return n;};
 
 /* ================= i camion non entrano nei centri storici (le vie lastricate dei paesi): all'incrocio scelgono un'altra strada o tornano indietro ================= */
 function ntrCore(ei){var e=NET.E[ei];if(e.core!=null)return e.core;var c=false;
