@@ -99,6 +99,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 #ghBox small{opacity:.8}
 #manBox{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(0,0,0,.45)}#manBox[hidden]{display:none}#manBox .in{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;display:grid;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.35)}#manBox label{display:grid;gap:4px}#manBox .row{display:flex;gap:8px;justify-content:flex-end;align-items:center}#manList .mi{display:flex;gap:10px;align-items:center;border:1px solid var(--line,#ccc);border-radius:10px;padding:6px}#manList img{width:52px;height:70px;object-fit:cover;border-radius:4px}
 #clsAdm{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(0,0,0,.45)}#clsAdm[hidden]{display:none}#clsAdm .in{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;display:grid;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.35)}#clsAdm .row{display:flex;gap:8px;justify-content:flex-end;align-items:center}#clsAdm .pl{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;padding:4px 8px;border-radius:6px;background:rgba(127,127,127,.08)}
+#ospBox{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(0,0,0,.45)}#ospBox .in{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;display:grid;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.35)}#ospBox label{display:grid;gap:4px}#ospBox .row{display:flex;gap:8px;justify-content:flex-end;align-items:center}#ospBox .pl{padding:6px 8px;border-radius:6px;background:rgba(127,127,127,.08)}
 #propBox{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(0,0,0,.45)}#propBox[hidden]{display:none}#propBox .in{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;display:grid;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.35)}#propBox .row{display:flex;gap:8px;justify-content:flex-end;align-items:center}
 </style>
 
@@ -112,6 +113,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
     <label class="btn" title="Vale per tutti quando il pacchetto viene caricato sul sito"><input type="checkbox" id="setRadio"> Radio nel gioco</label>
     <button class="btn" type="button" id="manBtn" title="Il manifesto con il programma della festa: compare sul cartellone accanto al parcheggio del paese, nel gioco">Aggiungi manifesto</button>
     <button class="btn" type="button" id="clsBtn" title="Classifica dei giocatori, nuova gara">Classifica</button>
+    <button class="btn" type="button" id="ospBtn" title="Link d'accesso al gioco per chi non è della scuola">Ospiti</button>
     <button class="btn" type="button" id="propBtn" title="Foto, testi, video e modelli 3D mandati dai ragazzi dal gioco">Proposte e idee dei ragazzi</button>
     <button class="btn pri" type="button" id="pubGh" title="Solo per il responsabile del sito: serve la chiave di GitHub">Pubblica sul sito</button>
   </div>
@@ -145,6 +147,16 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
   <p id="clsMsg" style="margin:0"></p>
   <div id="clsList" style="display:grid;gap:4px;font-size:14px"></div>
   <div class="row" style="flex-wrap:wrap"><button class="btn" type="button" id="clsLoad">Mostra la classifica</button><button class="btn" type="button" id="clsSpeed" hidden>Velocizzazioni</button><button class="btn del" type="button" id="clsReset">Azzera i punteggi e avvia la gara</button><button class="btn" type="button" id="clsClose">Chiudi</button></div>
+</div></div>
+<div id="ospBox" hidden><div class="in" style="max-width:640px;width:100%;max-height:90vh;overflow:auto">
+  <h2 style="margin:0">Ospiti esterni</h2>
+  <p style="margin:0" class="note">Per far giocare chi non ha l'account della scuola (per esempio un docente di un'altra scuola). Crei un link personale e lo mandi; chi lo apre entra nel gioco senza Google. «Togli» lo blocca subito: alla prossima apertura il gioco non parte più. Gli ospiti non possono entrare in questa app di gestione.</p>
+  <label>Parola segreta della modalità God <input id="ospPw" type="password" autocomplete="off"></label>
+  <label>Nome per riconoscerlo (senza cognome) <input id="ospNome" maxlength="60" placeholder="es. Prof. Maria – medie Ripi"></label>
+  <div class="row" style="flex-wrap:wrap"><button class="btn pri" type="button" id="ospNew">Crea il link</button><button class="btn" type="button" id="ospLoad">Aggiorna l'elenco</button><button class="btn" type="button" id="ospClose">Chiudi</button></div>
+  <div id="ospLink" hidden style="display:grid;gap:6px;padding:10px;border-radius:8px;background:rgba(127,127,127,.12)"><b>Link da mandare (si vede solo ora: copialo)</b><input id="ospUrl" readonly><button class="btn" type="button" id="ospCopy">Copia il link</button></div>
+  <p id="ospMsg" style="margin:0"></p>
+  <div id="ospList" style="display:grid;gap:6px;font-size:14px"></div>
 </div></div>
 <div id="propBox" hidden><div class="in" style="max-width:860px;width:100%;max-height:90vh;overflow:auto">
   <h2 style="margin:0">Proposte dei ragazzi</h2>
@@ -496,6 +508,20 @@ $('clsLoad').addEventListener('click',clsAdmLoad);
 $('clsReset').addEventListener('click',function(){if(!confirm('Azzerare i punteggi di tutti i giocatori e avviare la gara?\n\nI nomi restano; spariscono le velocizzazioni (×2…×5, «Salta», «300 m») e nella schermata iniziale del gioco compaiono le regole dei punti. Non si può annullare.'))return;
   $('clsMsg').textContent='Azzero…';clsApi({op:'azzera'}).then(function(){toast('Gara avviata: punteggi azzerati');clsAdmLoad();}).catch(function(e){$('clsMsg').textContent='Non riesco: '+(e&&e.message||e);});});
 $('clsSpeed').addEventListener('click',function(){var on=!CLA.gara;$('clsMsg').textContent='…';clsApi({op:'gara',on:on}).then(function(){toast(on?'Velocizzazioni tolte':'Velocizzazioni di nuovo attive');clsAdmLoad();}).catch(function(e){$('clsMsg').textContent='Non riesco: '+(e&&e.message||e);});});
+/* ---------- ospiti esterni: link d'invito che si ritirano quando si vuole ---------- */
+function ospPw(){var v=$('ospPw').value.trim()||clsPwGet();if(v)try{sessionStorage.setItem('clsPw',v);}catch(e){}return v;}
+function ospApi(b){b.pw=ospPw();if(!b.pw)return Promise.reject(new Error('scrivi la parola segreta della modalità God'));
+  return fetch('/api/ospiti',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(!r.ok)throw new Error(j.error||('errore '+r.status));return j;});});}
+function ospDraw(L){$('ospList').innerHTML=L.length?L.map(function(o){return'<div class="pl" style="display:flex;gap:8px;align-items:center"><span style="flex:1"><b>'+esc(o.nome)+'</b> <span class="note">dal '+new Date(o.creato).toLocaleDateString('it-IT')+(o.da?' · creato da '+esc(o.da):'')+'</span></span><button class="btn del" type="button" data-osp="'+esc(o.id)+'">Togli</button></div>';}).join(''):'<p class="note">Nessun ospite attivo.</p>';}
+function ospLoad(){$('ospMsg').textContent='Carico…';ospApi({op:'lista'}).then(function(j){$('ospMsg').textContent='';ospDraw(j.ospiti);}).catch(function(e){$('ospMsg').textContent='Non riesco: '+(e&&e.message||e);});}
+$('ospBtn').addEventListener('click',function(){$('ospBox').hidden=false;$('ospLink').hidden=true;try{$('ospPw').value=sessionStorage.getItem('clsPw')||'';}catch(e){}if(ospPw())ospLoad();});
+$('ospClose').addEventListener('click',function(){$('ospBox').hidden=true;$('ospLink').hidden=true;$('ospUrl').value='';});
+$('ospLoad').addEventListener('click',ospLoad);
+$('ospNew').addEventListener('click',function(){var n=$('ospNome').value.trim();if(!n){$('ospMsg').textContent='Scrivi prima un nome.';return;}
+  $('ospMsg').textContent='Creo il link…';ospApi({op:'crea',nome:n}).then(function(j){$('ospMsg').textContent='';$('ospNome').value='';$('ospUrl').value=j.link;$('ospLink').hidden=false;ospDraw(j.ospiti);}).catch(function(e){$('ospMsg').textContent='Non riesco: '+(e&&e.message||e);});});
+$('ospCopy').addEventListener('click',function(){var i=$('ospUrl');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(function(){toast('Link copiato');},function(){try{document.execCommand('copy');toast('Link copiato');}catch(e){}});});
+$('ospList').addEventListener('click',function(ev){var b=ev.target.closest('[data-osp]');if(!b)return;if(!confirm('Togliere l’accesso a questo ospite? Il suo link smette di funzionare subito.'))return;
+  $('ospMsg').textContent='Tolgo…';ospApi({op:'togli',id:b.getAttribute('data-osp')}).then(function(j){$('ospMsg').textContent='Accesso tolto.';$('ospLink').hidden=true;ospDraw(j.ospiti);}).catch(function(e){$('ospMsg').textContent='Non riesco: '+(e&&e.message||e);});});
 /* ---------- anteprima del modello 3D ---------- */
 var MP={r:null,lib:0,cb:[]};
 function mLibs(cb){

@@ -10,14 +10,25 @@ async function valid(tok, secret) {
   if (want.length !== mac.length) return false;
   let d = 0; for (let i = 0; i < want.length; i++) d |= want.charCodeAt(i) ^ mac.charCodeAt(i);
   if (d) return false;
-  try { const o = JSON.parse(new TextDecoder().decode(unb64u(body))); return !!o.exp && o.exp > Date.now() / 1000; } catch (e) { return false; }
+  try { const o = JSON.parse(new TextDecoder().decode(unb64u(body))); return (!!o.exp && o.exp > Date.now() / 1000) ? o : false; } catch (e) { return false; }
+}
+// un ospite con invito entra solo se il suo invito è ancora in ospiti.json (ramo «punteggi»): si ritira dall'app di gestione
+async function guestOk(gid, env) {
+  try {
+    const r = await fetch('https://api.github.com/repos/' + (env.GITHUB_REPO || 'AletreKing/Tour-in-Ciociaria1') + '/contents/ospiti.json?ref=punteggi', { cache: 'no-store', headers: { Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github.raw', 'User-Agent': 'ciociaria-da-scoprire' } });
+    if (!r.ok) return false;
+    const j = await r.json(); return Array.isArray(j.ospiti) && j.ospiti.some(x => x && x.id === gid);
+  } catch (e) { return false; }
 }
 export default async function middleware(request) {
   const env = (typeof process !== 'undefined' && process.env) || {};
   if (!(env.GOOGLE_CLIENT_ID && env.AUTH_DOMAIN && env.SESSION_SECRET)) return;   // accesso non ancora configurato: tutto aperto come prima
   const ck = request.headers.get('cookie') || '';
   const m = ck.match(/(?:^|;\s*)cds_sess=([^;]+)/);
-  if (m && await valid(decodeURIComponent(m[1]), env.SESSION_SECRET)) return;
   const u = new URL(request.url);
+  const o = m && await valid(decodeURIComponent(m[1]), env.SESSION_SECRET);
+  if (o && o.ospite && /^\/admin/.test(u.pathname)) return Response.redirect(new URL('/guida.html', u.origin).toString(), 302);   // gli ospiti non entrano nell'app di gestione
+  if (o && o.gid && !(await guestOk(o.gid, env))) return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p style="font:16px system-ui;padding:24px">Il tuo invito al gioco è stato ritirato. Per tornare a giocare chiedi un nuovo link al docente.</p>', { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': 'cds_sess=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } });
+  if (o) return;
   return Response.redirect(new URL('/login.html?next=' + encodeURIComponent(u.pathname + u.search + u.hash), u.origin).toString(), 302);
 }

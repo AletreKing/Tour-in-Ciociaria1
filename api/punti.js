@@ -137,7 +137,7 @@ async function editor(u, pw) {
 
 module.exports = async (req, res) => {
   if (!A.enabled() || !process.env.GITHUB_TOKEN) return A.json(res, 503, { on: false, error: 'classifica non attiva sul server' });
-  const u = A.user(req); if (!u) return A.json(res, 401, { on: false, error: "Entra con l'account della scuola" });
+  const u = A.user(req); if (!u || !(await require('./_inviti').guestOk(u))) return A.json(res, 401, { on: false, error: "Entra con l'account della scuola" });
   const pid = pidOf(u.email);
   try {
     if (req.method === 'GET') { const c = await load(false); return A.json(res, 200, out(c.data, pid)); }

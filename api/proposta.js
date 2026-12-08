@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return A.json(res, 405, { error: 'metodo non ammesso' });
   if (!A.enabled() || !process.env.GITHUB_TOKEN) return A.json(res, 503, { error: 'invio delle proposte non ancora attivo' });
   if (!A.sameOrigin(req)) return A.json(res, 403, { error: 'origine non ammessa' });
-  const u = A.user(req); if (!u) return A.json(res, 401, { error: "Entra con l'account della scuola" });
+  const u = A.user(req); if (!u || !(await require('./_inviti').guestOk(u))) return A.json(res, 401, { error: "Entra con l'account della scuola" });
   let b; try { b = JSON.parse(await A.readBody(req, 4400000)); } catch (e) { return A.json(res, 413, { error: 'file troppo grande o richiesta non valida' }); }
   try {
     if (b.op === 'new') {
