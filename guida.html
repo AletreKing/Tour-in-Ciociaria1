@@ -11228,7 +11228,7 @@ function skyvUI(){
   g.appendChild(bar);bar.addEventListener('pointerdown',function(e){e.stopPropagation();});
   bar.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;if(t.id==='skyvX')skyvStop();else if(t.id==='skyvIn')SKYV.zoom=Math.min(5,SKYV.zoom*1.5);else if(t.id==='skyvOut')SKYV.zoom=Math.max(1,SKYV.zoom/1.5);});
   var L=document.createElement('div');L.id='skyvLab';g.appendChild(L);SKYV.lab=L;
-  var st=document.createElement('style');st.textContent='#btnSkyv{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(205px + env(safe-area-inset-bottom,0px));z-index:8}#btnSkyv[hidden]{display:none}'+
+  var st=document.createElement('style');st.textContent='#btnSkyv{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:39%;z-index:8}#btnSkyv[hidden]{display:none}'+
     '#skyvBar{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(11,17,27,.82);border:1px solid rgba(255,255,255,.16);color:#dfe6ef;font:600 13px/1.3 system-ui,sans-serif;max-width:calc(100% - 32px)}'+
     '#skyvBar button{font:700 14px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}#skyvBar #skyvX{background:#2f6fd6}'+
     '#game.skyv #skyvBar{display:flex}#skyvLab{position:absolute;inset:0;pointer-events:none;z-index:6;display:none}#game.skyv #skyvLab{display:block}'+
