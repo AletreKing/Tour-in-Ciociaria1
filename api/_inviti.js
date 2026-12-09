@@ -23,9 +23,10 @@ async function save(data, sha, msg) {
   const r = await gh('/contents/' + FILE, { method: 'PUT', body: JSON.stringify(body) });
   if (!r.ok) { const e = new Error('GitHub risponde ' + r.status); e.status = r.status; throw e; }
 }
+const scaduto = o => !!(o && o.scade && Date.parse(o.scade) <= Date.now());
 // la sessione di un ospite con invito vale solo finché il suo invito è nell'elenco
 async function guestOk(u) {
   if (!u || !u.gid) return true;
-  try { const c = await load(); return c.data.ospiti.some(o => o && o.id === u.gid); } catch (e) { return false; }
+  try { const c = await load(); return c.data.ospiti.some(o => o && o.id === u.gid && !scaduto(o)); } catch (e) { return false; }
 }
-module.exports = { load, save, guestOk };
+module.exports = { load, save, guestOk, scaduto };

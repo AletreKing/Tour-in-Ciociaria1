@@ -4737,12 +4737,12 @@ function mpOpen(id){
 }
 function mpGesture(){enableTilt();if(opts.snd)audioInit();}   /* permessi chiesti ora, con il tocco: il via arriverà dalla rete */
 function mpHost(){
-  if(MP.on)return;mpGesture();
+  if(MP.on||ESTERNO)return;mpGesture();
   MP.on=true;MP.role='host';MP.phase='wait';MP.code=mpNewCode();mpMsg('Preparo la gara…');mpDraw();
   mpLib(function(ok){if(!MP.on||MP.role!=='host'||MP.peer)return;if(!ok){mpFail(MP_NONET);return;}mpOpen(MP_PRE+MP.code);});
 }
 function mpJoin(){
-  if(MP.on)return;
+  if(MP.on||ESTERNO)return;
   var c=($('mpCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(c.length!==6){mpMsg('La parola d’ordine ha sei caratteri, per esempio K7M 4QX.');return;}
   mpGesture();
@@ -6613,7 +6613,7 @@ function eggPluck(dd){try{if(typeof AC==='undefined'||!AC||!au||!opts.snd)return
     o.type='sawtooth';o2.type='square';o.frequency.value=f;o2.frequency.value=f*2.003;lp.type='lowpass';lp.frequency.setValueAtTime(3200,st);lp.frequency.exponentialRampToValueAtTime(600,st+1.2);
     g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(v,st+.005);g.gain.exponentialRampToValueAtTime(.0005,st+1.6);o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(au.master);o.start(st);o2.start(st);o.stop(st+1.7);o2.stop(st+1.7);}}catch(e){}}
 /* il video si apre in una finestra sopra il gioco; se il proprietario non ne permette la visione incorporata, c'è il link a YouTube */
-function eggVideo(E){var b=$('eggVid');if(!b){b=document.createElement('div');b.id='eggVid';b.innerHTML='<div class="evIn"><div class="evTop"><span>🎸 Dalle radici di Arpino</span><button type="button" id="evX" aria-label="Chiudi">✕</button></div><div class="evFr"></div><a id="evA" target="_blank" rel="noopener">Non parte? Apri il video su YouTube</a></div>';
+function eggVideo(E){if(ESTERNO)return;var b=$('eggVid');if(!b){b=document.createElement('div');b.id='eggVid';b.innerHTML='<div class="evIn"><div class="evTop"><span>🎸 Dalle radici di Arpino</span><button type="button" id="evX" aria-label="Chiudi">✕</button></div><div class="evFr"></div><a id="evA" target="_blank" rel="noopener">Non parte? Apri il video su YouTube</a></div>';
   $('game').appendChild(b);var st=document.createElement('style');st.textContent='#eggVid{position:absolute;inset:0;z-index:45;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:12px}#eggVid .evIn{width:min(860px,100%);display:flex;flex-direction:column;gap:8px}#eggVid .evTop{display:flex;justify-content:space-between;align-items:center;color:#fff;font:700 15px var(--font-b)}#eggVid button{width:36px;height:36px;border-radius:999px;border:1px solid #445;background:#1b2233;color:#fff;font-size:16px;cursor:pointer}#eggVid .evFr{position:relative;width:100%;padding-top:56.25%;background:#000;border-radius:10px;overflow:hidden}#eggVid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#eggVid a{color:#f2c230;font:600 13px var(--font-b);text-align:center}';document.head.appendChild(st);
   $('evX').addEventListener('click',function(){b.hidden=true;b.querySelector('.evFr').innerHTML='';try{if(EGV.g!=null&&au&&au.master){au.master.gain.value=EGV.g;EGV.g=null;}}catch(e){}});}
   b.querySelector('.evFr').innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+E.vid+'?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';$('evA').href=E.video;b.hidden=false;try{if(au&&au.master&&EGV.g==null){EGV.g=au.master.gain.value;au.master.gain.value=0;}}catch(e){}}   /* durante il video il gioco tace */
@@ -7902,7 +7902,7 @@ var CFG={radio:true};
 (function(){
   try{fetch('schede.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():{};}).then(function(j){var s=j&&j.impostazioni;if(s&&typeof s.radio==='boolean')CFG.radio=s.radio;radioCfg();}).catch(function(){radioCfg();});}catch(e){radioCfg();}
 })();
-function radioCfg(){document.body.classList.toggle('radioOk',!!CFG.radio);if(!CFG.radio&&typeof RADIO!=='undefined'&&RADIO.cur)try{radioStop();}catch(e){}}
+function radioCfg(){var on=!!CFG.radio&&!ESTERNO;document.body.classList.toggle('radioOk',on);if(!on&&typeof RADIO!=='undefined'&&RADIO.cur)try{radioStop();}catch(e){}}
 
 /* ================= JOYSTICK: al posto di gas e freno (Opzioni → Comandi) ================= */
 var JOY={on:false,x:0,y:0,pid:null};
@@ -8879,11 +8879,18 @@ function p3Tile(g,tx,tz,ox,oz,obs){
 
 /* ================= PROPOSTE DEI RAGAZZI: foto, video, testo e modello 3D di un luogo, da far approvare a un docente ================= */
 var PROP={on:false,me:null,p:null,busy:false};
+/* versione di prova per alunni esterni: niente proposte, idee, classifica, gara in rete, radio e video esterni; nessun dato personale */
+var ESTERNO=false;
+function esternoOn(m){ESTERNO=true;PROP.on=false;document.documentElement.classList.add('esterno');try{if(typeof RADIO!=='undefined'&&RADIO.cur)radioStop();}catch(e){}radioCfg();
+  if(typeof MP!=='undefined'&&MP.on)try{mpLeave();}catch(e){}
+  var st=document.createElement('style');st.textContent='.esterno #btnIdea,.esterno #cProp,.esterno #mpBox,.esterno #repMp,.esterno #btnRadio,.esterno #btnCls,.esterno #clsBtn{display:none!important}#estBan{position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:30;font:12px system-ui,sans-serif;color:#fff;background:rgba(123,30,58,.82);padding:4px 9px;border-radius:8px;pointer-events:none}';document.head.appendChild(st);
+  var d=document.createElement('div');d.id='estBan';var sc=m.scade?new Date(m.scade):null;
+  d.textContent='Versione di prova'+(sc?' · fino al '+sc.toLocaleDateString('it-IT')+' ore '+sc.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'')+' · © Liceo tecnologico AFM di Ferentino';document.body.appendChild(d);}
 (function(){
   if(location.protocol!=='https:'&&location.hostname!=='localhost')return;
   fetch('/api/config',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(c){
     if(!c||!c.on)return;PROP.on=true;
-    return fetch('/api/me',{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.ok?r.json():null;}).then(function(m){PROP.me=m&&m.email?m:null;});
+    return fetch('/api/me',{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.ok?r.json():null;}).then(function(m){PROP.me=m&&m.email?m:null;if(m&&m.esterno)esternoOn(m);});
   }).catch(function(){});
 })();
 function propBox(){
@@ -11832,7 +11839,7 @@ var clsNat1=natTick;natTick=function(dt){clsNat1(dt);if(!CLS.gara)return;
     '#clsBox .clsTot td{border-top:2px dashed #2de2ff;padding-top:8px;color:#ffe14d}#clsBox .neg{color:#ff6b6b}#clsBox .blink{animation:clsBl2 1.1s steps(2) infinite;text-align:center;color:#ff7ae9;margin-top:10px;font-size:10px}@keyframes clsBl2{50%{opacity:0}}'+
     '@media (max-height:460px){#clsBox .arc{font-size:10px;padding:10px 12px}#clsBox h2{font-size:14px}}';
   document.head.appendChild(st);
-  try{var lk=document.createElement('link');lk.rel='stylesheet';lk.href='https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap';document.head.appendChild(lk);}catch(e){}
+  setTimeout(function(){if(ESTERNO)return;try{var lk=document.createElement('link');lk.rel='stylesheet';lk.href='https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap';document.head.appendChild(lk);}catch(e){}},5000);   /* agli alunni esterni niente caratteri da server esterni */
   var lede=document.querySelector('#start .lede');
   var me=document.createElement('p');me.id='clsMe';
   var ru=document.createElement('div');ru.id='clsRules';ru.hidden=true;

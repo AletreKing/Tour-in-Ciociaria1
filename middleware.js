@@ -17,7 +17,7 @@ async function guestOk(gid, env) {
   try {
     const r = await fetch('https://api.github.com/repos/' + (env.GITHUB_REPO || 'AletreKing/Tour-in-Ciociaria1') + '/contents/ospiti.json?ref=punteggi', { cache: 'no-store', headers: { Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github.raw', 'User-Agent': 'ciociaria-da-scoprire' } });
     if (!r.ok) return false;
-    const j = await r.json(); return Array.isArray(j.ospiti) && j.ospiti.some(x => x && x.id === gid);
+    const j = await r.json(); return Array.isArray(j.ospiti) && j.ospiti.some(x => x && x.id === gid && !(x.scade && Date.parse(x.scade) <= Date.now()));
   } catch (e) { return false; }
 }
 export default async function middleware(request) {
@@ -29,6 +29,7 @@ export default async function middleware(request) {
   const o = m && await valid(decodeURIComponent(m[1]), env.SESSION_SECRET);
   if (o && o.ospite && /^\/admin/.test(u.pathname)) return Response.redirect(new URL('/guida.html', u.origin).toString(), 302);   // gli ospiti non entrano nell'app di gestione
   if (o && o.gid && !(await guestOk(o.gid, env))) return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p style="font:16px system-ui;padding:24px">Il tuo invito al gioco è stato ritirato. Per tornare a giocare chiedi un nuovo link al docente.</p>', { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': 'cds_sess=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } });
+  if (o && o.esterno && o.scade && Date.parse(o.scade) <= Date.now()) return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p style="font:16px system-ui;padding:24px">La versione di prova del gioco è scaduta. Grazie per aver giocato!</p>', { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': 'cds_sess=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } });
   if (o) return;
   return Response.redirect(new URL('/login.html?next=' + encodeURIComponent(u.pathname + u.search + u.hash), u.origin).toString(), 302);
 }

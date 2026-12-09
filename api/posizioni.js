@@ -36,6 +36,7 @@ module.exports = async (req, res) => {
   if (!A.enabled() || !process.env.GITHUB_TOKEN) return A.json(res, 503, { error: 'pubblicazione non configurata sul server' });
   if (!A.sameOrigin(req)) return A.json(res, 403, { error: 'origine non ammessa' });
   const u = A.user(req); if (!u || !(await require('./_inviti').guestOk(u))) return A.json(res, 401, { error: "Entra con l'account della scuola" });
+  if (u.ospite && u.esterno) return A.json(res, 403, { error: 'non ammesso nella versione di prova' });
   let b; try { b = JSON.parse(await A.readBody(req, 3000000)); } catch (e) { return A.json(res, 413, { error: 'richiesta troppo grande o non valida' }); }
   const pos = b && b.posizioni;
   if (!pos || typeof pos !== 'object') return A.json(res, 400, { error: 'nessuna modifica da pubblicare' });
