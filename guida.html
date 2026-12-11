@@ -418,6 +418,7 @@ body.radioOk #btnRadio{display:inline-flex!important}
         <div class="destrow" id="destRow" hidden><label for="selDest">Arrivo</label><select id="selDest"></select></div>
         <div class="destrow" id="cioRow" hidden><label for="selFrom">Partenza da</label><select id="selFrom"></select><label for="selTo" hidden>a</label><select id="selTo" hidden></select></div>
         <div class="destrow" id="arrRow"><label for="selArr">Arrivo (facoltativo)</label><select id="selArr"></select></div>
+        <div class="destrow" id="mpkRow"><button class="chip" id="btnMpk" type="button">🗺️ Scegli partenza e arrivo sulla mappa</button></div>
         <div class="destrow" id="percRow"><label for="selPerc2">Percorso a tappe (facoltativo)</label><select id="selPerc2"></select></div>
       </fieldset>
       <fieldset class="cars" id="modes"></fieldset>
@@ -2994,12 +2995,12 @@ function bmFit(){var b=NET.bb;BM.fit=Math.min(BM.W/(b[2]-b[0]),BM.H/(b[3]-b[1]))
 function bmCarView(){BM.k=Math.max(BM.fit,.045);BM.cx=car.x;BM.cz=car.z;}
 function bmOpen(o){
   if(o){
-    if(world!=='net'||state!=='drive'||!$('opts').hidden||!$('radio').hidden||!$('report').hidden)return;
+    if(world!=='net'||(state!=='drive'&&!(state==='menu'&&BM.menu))||!$('opts').hidden||!$('radio').hidden||!$('report').hidden)return;
     netExtras();paused=true;BM.on=true;$('bigmap').hidden=false;inp.kbGas=inp.kbBrake=inp.kbL=inp.kbR=false;inp.syncPedals();
     bmSize();bmFit();bmInfo();bmDraw();
-  }else{BM.on=false;$('bigmap').hidden=true;paused=false;BM.ptr={};}
+  }else{var wasMenu=BM.menu;BM.on=false;$('bigmap').hidden=true;paused=false;BM.ptr={};if(wasMenu)mpkClose();}
 }
-function bmInfo(msg){
+function bmInfo(msg){if(BM.menu)return mpkInfo(msg);
   $('bmTitle').textContent=SC.mission?'Mappa · i numeri arancioni sono le tappe del percorso':'Mappa · tocca un luogo (pallino colorato) o una strada per andarci';
   var R=nrun.route;$('bmInfo').textContent=msg||((nrun.dst.poi||R?'Destinazione: '+nrun.dst.n:'Nessuna destinazione: esplorazione libera')+(R?' · mancano '+km(Math.max(0,R.len-nrun.done)):''));
 }
@@ -3053,7 +3054,7 @@ function bmDraw(){
     });
     x.strokeStyle=col[cl];x.lineWidth=lw[cl]*f;x.stroke();
   }
-  var R=nrun.route;
+  var R=BM.menu?null:nrun.route;
   if(R){x.beginPath();for(i=Math.max(0,nrun.ri);i<R.x.length;i++){var q=bmS(R.x[i],R.z[i]);if(i===Math.max(0,nrun.ri))x.moveTo(q[0],q[1]);else x.lineTo(q[0],q[1]);}x.strokeStyle='#ffa02e';x.lineWidth=Math.max(3,4*f);x.globalAlpha=.85;x.stroke();x.globalAlpha=1;}
   /* nomi dei comuni */
   /* nomi: prima le città, poi gli altri comuni, poi frazioni; un nome che si sovrapporrebbe a un altro si salta */
@@ -3075,9 +3076,9 @@ function bmDraw(){
   });
   wlabDraw(x,wlabList(),bmS,k,W,H,'#8fd3ff','#0d1520',boxes,'"Saira Semi Condensed","Segoe UI",sans-serif');
   /* destinazione */
-  var dq=bmS(nrun.dst.x,nrun.dst.z);x.fillStyle='#ffa02e';x.strokeStyle='#0d1520';x.lineWidth=2;
+  if(!BM.menu){var dq=bmS(nrun.dst.x,nrun.dst.z);x.fillStyle='#ffa02e';x.strokeStyle='#0d1520';x.lineWidth=2;
   x.beginPath();x.moveTo(dq[0],dq[1]);x.lineTo(dq[0],dq[1]-22);x.stroke();x.beginPath();x.moveTo(dq[0],dq[1]-22);x.lineTo(dq[0]+14,dq[1]-17);x.lineTo(dq[0],dq[1]-12);x.closePath();x.fill();
-  x.beginPath();x.arc(dq[0],dq[1],4,0,7);x.fill();
+  x.beginPath();x.arc(dq[0],dq[1],4,0,7);x.fill();}
   /* luoghi: pieni quelli già scoperti, vuoti gli altri */
   if(SC.pois.length)SC.pois.forEach(function(p){var q=bmS(p.x,p.z);if(q[0]<-10||q[0]>W+10||q[1]<-10||q[1]>H+10)return;var r=k>.03?6:4;
     x.beginPath();x.arc(q[0],q[1],r,0,7);if(SC.passport[p.pk]){x.fillStyle=CATH[p.c];x.fill();}else{x.strokeStyle=CATH[p.c];x.lineWidth=2;x.stroke();}});
@@ -3090,8 +3091,8 @@ function bmDraw(){
   /* avversario e auto */
   if(MP.on&&MP.conn&&MP.rv.has){var rq=bmS(MP.rv.dx,MP.rv.dz);x.fillStyle='#ff4133';x.beginPath();x.arc(rq[0],rq[1],6,0,7);x.fill();}
   var cq=bmS(car.x,car.z),a=Math.atan2(-Math.cos(car.th),-Math.sin(car.th));   /* direzione dell'auto sullo schermo */
-  x.save();x.translate(cq[0],cq[1]);x.rotate(a);x.fillStyle='#eef2f6';x.strokeStyle='#0d1520';x.lineWidth=2;
-  x.beginPath();x.moveTo(12,0);x.lineTo(-8,8);x.lineTo(-3,0);x.lineTo(-8,-8);x.closePath();x.stroke();x.fill();x.restore();
+  if(BM.menu)mpkDraw(x);else{x.save();x.translate(cq[0],cq[1]);x.rotate(a);x.fillStyle='#eef2f6';x.strokeStyle='#0d1520';x.lineWidth=2;
+  x.beginPath();x.moveTo(12,0);x.lineTo(-8,8);x.lineTo(-3,0);x.lineTo(-8,-8);x.closePath();x.stroke();x.fill();x.restore();}
   /* scala */
   var sm=k>.05?500:k>.012?2000:5000,sl=sm*k;x.strokeStyle='#9aa7b9';x.lineWidth=2;x.beginPath();x.moveTo(14,H-14);x.lineTo(14+sl,H-14);x.stroke();
   x.fillStyle='#9aa7b9';x.font='600 12px "Saira Semi Condensed",sans-serif';x.textBaseline='bottom';x.fillText(sm>=1000?sm/1000+' km':sm+' m',14,H-18);
@@ -3104,7 +3105,7 @@ function bmZoom(f,sx,sy){
   BM.k=clamp(BM.k*f,BM.fit*.7,.8);BM.cx=wx+(sx-BM.W/2)/BM.k;BM.cz=wz+(sy-BM.H/2)/BM.k;bmLater();
 }
 /* scelta della destinazione: il nodo stradale più vicino al punto toccato */
-function bmPick(sx,sy){
+function bmPick(sx,sy){if(BM.menu)return mpkPick(sx,sy);
   if(MP.on&&MP.conn){bmInfo('In gara a due la destinazione resta quella decisa all’inizio.');return;}
   var hit=null,hd=26*26;if(SC.pois.length)SC.pois.forEach(function(p){var q=bmS(p.x,p.z),d=(q[0]-sx)*(q[0]-sx)+(q[1]-sy)*(q[1]-sy);if(d<hd){hd=d;hit=p;}});
   if(hit){
@@ -4658,7 +4659,7 @@ var MP_NONET='Non riesco a raggiungere il servizio di collegamento. Nell’antep
 function mpMsg(t){$('mpMsg').textContent=t;}
 function mpNewCode(){var a=new Uint32Array(6),c='',k;try{crypto.getRandomValues(a);}catch(e){for(k=0;k<6;k++)a[k]=Math.floor(Math.random()*4294967296);}for(k=0;k<6;k++)c+=MP_ABC[a[k]%32];return c;}
 function mpCarOk(k){k=Math.floor(+k);return k>=0&&k<CARS.length?k:0;}
-function mpTrackName(){return opts.track==='city'?'Città':opts.track==='cio'?'Ciociaria, da '+(opts.nfrom==='@ITE'?'Liceo tecnologico AFM di Ferentino':opts.nfrom)+' '+aN(opts.nto):'A1 fino a '+RT.end+', '+Math.round(HWL/1000)+' km';}
+function mpTrackName(){return opts.track==='city'?'Città':opts.track==='cio'?'Ciociaria, da '+(opts.nfrom==='@ITE'?'Liceo tecnologico AFM di Ferentino':opts.nfrom==='@PT'&&opts.fromPt?opts.fromPt.n:opts.nfrom)+' '+aN(opts.nto):'A1 fino a '+RT.end+', '+Math.round(HWL/1000)+' km';}
 function mpDraw(){
   var on=MP.on,ready=!!(MP.conn&&MP.conn.open),g=$('btnGo');
   $('mpIdle').hidden=on;$('mpLive').hidden=!on;
@@ -11909,10 +11910,10 @@ function itePlace(S){placeCar(S.x,S.z,S.th);car.vx=car.vz=0;car.off=false;car.gy
 function iteTown(){var n=ITEM.town;return netIdx(n)>=0&&NET.D[netIdx(n)].n===n?n:NET.D[0].n;}
 /* partenza dall'ITE: si usa Ferentino per i conti del percorso, poi l'auto va davanti alla scuola */
 var iteNS0=netStart;netStart=function(){
-  var ite=opts.nfrom===ITEM.id;if(ite){netLoad();opts.nfrom=iteTown();}
-  try{iteNS0();}finally{if(ite)opts.nfrom=ITEM.id;}
+  var pt=opts.nfrom==='@PT'&&!!opts.fromPt,nf0=opts.nfrom,ite=opts.nfrom===ITEM.id||pt;if(ite){netLoad();opts.nfrom=pt?mpkTown():iteTown();}
+  try{iteNS0();}finally{if(ite)opts.nfrom=nf0;}
   ITEM.start=null;
-  if(ite){var S=iteSpot();if(S){itePlace(S);nrun.start={x:car.x,z:car.z,th:car.th};var d=nrun.dst;if(d&&d.poi&&typeof scGo==='function')scGo(d.poi,d.n);}}
+  if(ite){var S=pt?mpkSpot():iteSpot();if(S){itePlace(S);nrun.start={x:car.x,z:car.z,th:car.th};var d=nrun.dst;if(d&&d.poi&&typeof scGo==='function')scGo(d.poi,d.n);}}
   if(state==='menu'){   /* nel menu: davanti all'ITE, ricordando dove si parte davvero */
     ITEM.start={x:car.x,z:car.z,th:car.th,ite:ite};
     if(!ite){var S2=iteSpot();if(S2)itePlace(S2);}}};
@@ -14437,6 +14438,86 @@ if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
 /* per le prove automatiche */
 netTerrM.polygonOffset=true;netTerrM.polygonOffsetFactor=5;netTerrM.polygonOffsetUnits=40;
 window.__au={netOverlapFix:netOverlapFix,netTilesF:function(){return netTiles;},netTunFix:netTunFix,BMg:function(){return BM;},bmDraw:bmDraw,watRoadFix:watRoadFix,WATrf:function(){return WAT.rfn;},inWater:inWater,wetAt:wetAt,SKYV:SKYV,skyvStart:skyvStart,skyvStop:skyvStop,AST2:AST2,astSite:astSite,astAsk:astAsk,SKY:SKY,astMoonHor:astMoonHor,BUF:BUF,embBlock:embBlock,sbrPaint:sbrPaint,sbrFlush:sbrFlush,selSurf:function(x,z){return selSurf(x,z);},netTileF:function(a,b){return netTile(a,b);},WATLo:function(n){var L=WAT.L.filter(function(l){return l.n===n;})[0];return L?{o:L.o,h:L.h,y:L.y}:null;},netHit:netHit,netCross:netCross,NETf:function(){return NET;},netRoadY:netRoadY,inp:inp,trf:function(){return NTRF;},spc:function(){return spec;},WATR:function(){return WAT.R;},lakeSD:lakeSD,wetAt:wetAt,WATL:function(){return WAT.L.map(function(L){return [L.x0,L.z0,L.x1,L.z1,L.n||L.name||''];});},SINK:SINK,COLL:COLL,netProbe:netProbe,terrH:terrH,edOff:typeof edOff==='function'?edOff:null,NETE:function(e){return NET.E[e];},dbg:function(){return [scene,camera];},colSite:function(){return colSite();},colNG0:function(x,z){return colNG0(x,z);},gndY:function(x,z){return gndY(x,z);},WHL:WHL,carG:function(){return carG;},colStart:colStart,colStop:colStop,colPoi:colPoi,TRE:TRE,treApply:treApply,treSelectAt:treSelectAt,CAVE:CAVE,caveStart:caveStart,caveStop:caveStop,caveAt:caveAt,OBACO:OBACO,MATS:function(){return {flat:hwFlatM,sel:selM,terr:netTerrM};},PL:PL,plNew:plNew,plAll:plAll,fstArea:fstArea,plZoneSet:plZoneSet,FSTU:function(){return FST;},bedAt:bedAt,bedTarget:bedTarget,bedCopy:bedCopy,bedPaste:bedPaste,UFO:UFO,ufoStart:ufoStart,CRX:CRX,pwGreet:pwGreet,pwCanStep:pwCanStep,pwMove:pwMove,PWBD:PWBD,pwBoardReset:pwBoardReset,pwNextFeast:pwNextFeast,edTargets:edTargets,CDSGIMP:function(){return CDSG_IMP;},setImp:function(v){CDSG_IMP=v;},PW:PW,pwStart:pwStart,pwStop:pwStop,pwSigns:pwSigns,WND:WND,PART:function(){return PART;},hornReact:function(){hornReact();},hornState:function(){return !!HORN;},FST:FST,FESTE:FESTE,fstSaint:fstSaint,fstMatch:fstMatch,STEMD:function(){return STEMD;},BATS:BATS,batStart:batStart,batPoi:batPoi,ED:ED,GOD:GOD,godStart:godStart,godStop:godStop,selSurf:function(x,z){return selSurf(x,z);},selH:function(x,z){return selH(x,z);},simAuto:function(dt){scAutoTick(dt);ntrTick(dt);},netHitPt:function(x,z,r){var y=car.y;car.y=gndY(x,z);var h=netHit(x,z,r);car.y=y;return h;},tilesNow:function(){return netTiles;},camNow:function(){return camera;},scnNow:function(){return scene;},carGNow:function(){return carG;},PROP:PROP,propOpen:propOpen,mod3Refresh:mod3Refresh,MOD3:MOD3,p3Kind:p3Kind,LMP:LMP,lmpLoad:lmpLoad,lmpNear:lmpNear,walkPush:walkPush,XOBS:XOBS,NTRF:NTRF,ntrAt:ntrAt,gndY:gndY,mobPick:mobPick,mobMesh:mobMesh,EV:EV,FT:FT,cam3:camera,scn:scene,ftStart:ftStart,evWisps:evWisps,evOrbs:evOrbs,evWoman:evWoman,evWhisper:evWhisper,evWitch:evWitch,evRustle:evRustle,evBirds:evBirds,evBall:evBall,evTent:evTent,evHare:evHare,evFox:evFox,evAlien:evAlien,bldOnTrail:bldOnTrail,MOB:MOB,FCAM:function(){return FCAM;},camsFixed:camsFixed,mobTick:mobTick,PAT:PAT,patLose:patLose,patOver:patOver,QZ:QZ,quizStart:quizStart,quizAns:quizAns,QPAT:QPAT,JOY:JOY,destAt:destAt,NCAM:NCAM,inWater:inWater,roadRescue:roadRescue,OFFR:OFFR,WREC:WREC,CFG:CFG,IP:IP,PRX:PRX,bldBase:bldBase,bldHit:bldHit,chNear:chNear,FW:FW,fwTick:fwTick,venLoad:venLoad,lmTile:lmTile,LMF:LMF,WAT:WAT,watNear:watNear,wOn:wOn,watGround:watGround,blCry:blCry,AC:function(){return AC;},chPoi:chPoi,nChurch2:nChurch2,demH:demH,MUS:MUS,bldPlace:bldPlace,bldFill:bldFill,GB:GB,rng:rng,netFree:netFree,BLDdv:function(){return BLD;},EGGS:EGGS,eggPlace:eggPlace,MF:MF,NW:NW,nwSpawnHikers:nwSpawnHikers,nwSpawnFire:nwSpawnFire,nwSpawnEyes:nwSpawnEyes,nwHowl:nwHowl,TRL:TRL,WALK:WALK,BINO:BINO,walkStart:walkStart,walkStop:walkStop,binoStart:binoStart,binoStop:binoStop,trBelView:trBelView,trTopView:trTopView,trStopOf:trStopOf,trAsk:trAsk,terrH:terrH,trOn:trOn,trG:trG,binoG:binoG,hornOn:hornOn,hornOff:hornOff,ext:function(){return ext;},sunDir:sunDir,arrGo:arrGo,cam:function(){return camera;},scG:scG,ac:function(){return AC&&AC.state;},au:function(){return !!au;},BLD:BLD,NTR:NTRF,ntrSpawn:ntrSpawn,LU:LU,luAt:luAt,scNear:scNear,aL:function(){applyLight();},WX:WX,SEAS:SEAS,LIT:LIT,litStart:litStart,spawnBirds:spawnBirds,spawnFox:spawnFox,spawnOwl:spawnOwl,wxManual:wxManual,wxAfter:wxAfter,natRebuild:natRebuild,skyEv:skyEv,FAUNA:FAUNA,scAutoSet:scAutoSet,scSkip:scSkip,tolls:function(){return TOLL;},netBR:function(){return NETBR;},netProbeY:netProbeY,venLoad:venLoad,fw:function(){return FW;},netSync:netSync,netFree:netFree,netTile:netTile,netY:netY,netGround:netGround,SC:SC,scGo:scGo,scArrive:scArrive,car:car,MP:MP,BM:BM,bmOpen:bmOpen,bmPick:bmPick,bmS:bmS,NET:function(){return NET;},nrun:nrun,netProbe:netProbe,netNext:netNext,netTiles:function(){return netTiles;},mirrorPass:mirrorPass,mirrorCam:mirrorCam,trafSpawn:trafSpawn,inp:inp,race:race,step:step,setGear:setGear,spec:function(){return spec;},hit:hit,hwAt:hwAt,hwProj:hwProj,placeHw:placeHw,HWL:function(){return HWL;},auto:auto,autoSet:autoSet,look:look,saveRun:saveRun,loadSave:loadSave,bio:function(){return bioCur;},navDraw:navDraw,navCv:navCv,traf:traf,trafTick:trafTick,skyTick:skyTick,sky:{clear:skyClear,ev:skyEv,plane:spawnPlane,star:spawnStar,ghost:spawnGhost,ufo:spawnUfo,hero:spawnHero},tick:function(dt){readInput(dt);step(dt);},sunElev:sunElev,opts:opts,applyLight:applyLight,LGT:LGT,finesTot:finesTot,world:function(){return world;}};
+/* ================= MENU: partenza e arrivo scelti toccando la mappa ================= */
+var MPK={step:'from'};
+opts.fromPt=(function(){var v=store.get('fromPt',null);return v&&isFinite(v.x)&&isFinite(v.z)?v:null;})();
+function mpkTownNear(x,z){var b=null,bd=1e18;NET.D.forEach(function(d){var q=Math.hypot(d.x-x,d.z-z);if(q<bd){bd=q;b=d;}});return b?{n:b.n,d:bd}:null;}
+function mpkTown(){var t=opts.fromPt&&mpkTownNear(opts.fromPt.x,opts.fromPt.z);return t?t.n:NET.D[0].n;}
+function mpkNode(x,z){var b=-1,bd=1e18;for(var i=0;i<NET.nx.length;i++){if(!NET.main[i])continue;var d=(NET.nx[i]-x)*(NET.nx[i]-x)+(NET.nz[i]-z)*(NET.nz[i]-z);if(d<bd){bd=d;b=i;}}return b;}
+/* il punto sulla strada più vicina (se lì non ce n'è, il nodo stradale più vicino) */
+function mpkSnap(x,z){var pr=netProbe(x,z);if(!pr||pr.d>300){var n=mpkNode(x,z);if(n<0)return null;var p2=netProbe(NET.nx[n],NET.nz[n]);if(p2&&(!pr||Math.hypot(NET.nx[n]-x,NET.nz[n]-z)<pr.d))pr=p2;}
+  if(!pr)return null;var P=NET.P,q=pr.p;return{x:P.x0[q]+(P.x1[q]-P.x0[q])*pr.t,z:P.z0[q]+(P.z1[q]-P.z0[q])*pr.t,e:pr.e};}
+function mpkArrXZ(){var v=opts.arr||'';if(!v)return null;
+  if(v.slice(0,2)==='p:'){var p=SC.pois.filter(function(q){return q.pk===v.slice(2);})[0];return p?{x:p.x,z:p.z,n:p.n}:null;}
+  if(v.slice(0,2)==='t:'){var D=NET.D.filter(function(d){return d.n===v.slice(2);})[0];return D?{x:D.x,z:D.z,n:D.n}:null;}
+  var m=/^n:(-?\d+),(-?\d+)\|(.*)$/.exec(v);return m?{x:+m[1],z:+m[2],n:m[3]}:null;}
+function mpkFromXZ(){var f=opts.nfrom;if(f==='@PT'&&opts.fromPt)return opts.fromPt;
+  if(f===ITEM.id){var s=null;try{s=typeof fkSite==='function'?fkSite():null;}catch(e){}s=s||{x:20806.2,z:7946.0};return{x:s.x,z:s.z,n:'Liceo tecnologico AFM'};}
+  var D=NET.D.filter(function(d){return d.n===f;})[0];return D?{x:D.x,z:D.z,n:D.n}:null;}
+/* l'auto parte sulla strada del punto scelto, voltata verso l'arrivo (se c'è) */
+function mpkSpot(){var f=opts.fromPt;if(!f)return null;var pr=netProbe(f.x,f.z);if(!pr)return null;
+  var P=NET.P,q=pr.p,e=NET.E[pr.e],x=P.x0[q]+(P.x1[q]-P.x0[q])*pr.t,z=P.z0[q]+(P.z1[q]-P.z0[q])*pr.t,th=Math.atan2(P.x1[q]-P.x0[q],P.z1[q]-P.z0[q]);
+  var A=mpkArrXZ();if(A&&((A.x-x)*Math.sin(th)+(A.z-z)*Math.cos(th))<0&&!(e&&e.ow))th+=Math.PI;
+  var o=e&&e.ow?0:Math.min(1.8,(e?e.half:3)*.5);return{x:x-Math.cos(th)*o,z:z+Math.sin(th)*o,th:th};}
+function mpkLabel(x,z,e,poi){if(poi)return poi.n;var E=e!=null?NET.E[e]:null,st=E&&E.name?E.name:'',t=mpkTownNear(x,z);
+  return(st?st+', ':'')+(t?(t.d<1500?t.n:'vicino '+aN(t.n)):'');}
+function mpkFromOpt(){var sel=$('selFrom');if(!sel)return;var o=sel.querySelector('option[value="@PT"]');
+  if(!opts.fromPt){if(o)o.remove();return;}
+  if(!o){o=document.createElement('option');o.value='@PT';sel.insertBefore(o,sel.firstChild);}o.textContent='📍 '+opts.fromPt.n+' (dalla mappa)';}
+function mpkArrOpt(){var sel=$('selArr');if(!sel)return;var o=sel.querySelector('option[data-pt]'),v=opts.arr||'';
+  if(v.slice(0,2)!=='n:'){if(o)o.remove();return;}var A=mpkArrXZ();
+  if(!o){o=document.createElement('option');o.setAttribute('data-pt','1');sel.insertBefore(o,sel.children[1]||null);}o.value=v;o.textContent='📍 '+(A?A.n:'punto scelto')+' (dalla mappa)';}
+var mpkCI0=cioInit;cioInit=function(){var was=cioDone,want=opts.nfrom;mpkCI0();if(was)return;mpkFromOpt();if(want==='@PT'&&opts.fromPt){opts.nfrom='@PT';$('selFrom').value='@PT';}};
+var mpkAF0=arrFill;arrFill=function(){var v=opts.arr;mpkAF0();if(v&&v.slice(0,2)==='n:'){opts.arr=v;mpkArrOpt();$('selArr').value=v;}};
+var mpkAG0=arrGo;arrGo=function(){var v=opts.arr||'';if(v.slice(0,2)!=='n:')return mpkAG0();var A=mpkArrXZ();if(!A)return;var n=mpkNode(A.x,A.z);if(n<0)return;
+  mpkNSD(n);if(nrun.route){nrun.dst.n=A.n;nrun.dst.town=false;$('k4').textContent=A.n.length>14?A.n.slice(0,13)+'…':A.n;}say('Destinazione: '+A.n+(nrun.route?', '+km(nrun.route.len):''),'good',4200);};
+function mpkRefresh(){if(state==='menu'){resetRace();drawHb();knobToGear();drawGate();hudC={};}mpCfgSend();}
+function mpkSet(x,z,lbl,poi){
+  if(MPK.step==='from'){var S=mpkSnap(poi?poi.x:x,poi?poi.z:z);if(!S){mpkInfo('Lì vicino non ci sono strade: tocca più vicino a una strada.');return;}
+    opts.fromPt={x:Math.round(S.x*10)/10,z:Math.round(S.z*10)/10,n:lbl||mpkLabel(S.x,S.z,S.e,poi)};store.set('fromPt',opts.fromPt);
+    opts.nfrom='@PT';store.set('nfrom','@PT');mpkFromOpt();$('selFrom').value='@PT';MPK.step='to';
+  }else{
+    if(poi)opts.arr='p:'+poi.pk;
+    else{var t=mpkTownNear(x,z);if(!lbl&&t&&t.d<600)opts.arr='t:'+t.n;
+      else{var S2=mpkSnap(x,z);if(!S2){mpkInfo('Lì vicino non ci sono strade: tocca più vicino a una strada.');return;}opts.arr='n:'+Math.round(S2.x)+','+Math.round(S2.z)+'|'+(lbl||mpkLabel(S2.x,S2.z,S2.e)).replace(/\|/g,' ');}}
+    store.set('arr',opts.arr);mpkArrOpt();$('selArr').value=opts.arr;
+    if(opts.mode!=='free'){opts.mode='free';store.set('mode','free');var r=$('mode_free');if(r)r.checked=true;['selPerc','selPerc2'].forEach(function(k){if($(k))$(k).value='free';});}
+  }
+  mpkRefresh();mpkTabs();mpkInfo();bmDraw();}
+function mpkPick(sx,sy){
+  var hit=null,hd=26*26;SC.pois.forEach(function(p){if(p.hid)return;var q=bmS(p.x,p.z),d=(q[0]-sx)*(q[0]-sx)+(q[1]-sy)*(q[1]-sy);if(d<hd){hd=d;hit=p;}});
+  mpkSet(BM.cx-(sx-BM.W/2)/BM.k,BM.cz-(sy-BM.H/2)/BM.k,null,hit);}
+function mpkInfo(msg){var F=mpkFromXZ(),A=mpkArrXZ();
+  $('bmTitle').textContent=MPK.step==='from'?'Tocca il punto di PARTENZA: un luogo, un paese o una strada':'Tocca il punto di ARRIVO: un luogo, un paese o una strada';
+  $('bmInfo').textContent=msg||('Partenza: '+(F?F.n:'—')+' · Arrivo: '+(A?A.n:'nessuno, esplorazione libera')+(A?'':'')+' · Premi «Fatto» quando hai scelto.');}
+function mpkTabs(){var a=$('mpkFrom'),b=$('mpkTo');if(!a)return;a.className=MPK.step==='from'?'go':'chip';b.className=MPK.step==='to'?'go':'chip';a.setAttribute('aria-pressed',MPK.step==='from');b.setAttribute('aria-pressed',MPK.step==='to');}
+function mpkUI(){if($('mpkFrom'))return;var bt=document.querySelector('#bigmap .bmbtns');
+  var w=document.createElement('span');w.id='mpkTabs';w.style.cssText='display:inline-flex;gap:6px';
+  w.innerHTML='<button type="button" id="mpkFrom">🟢 Partenza</button><button type="button" id="mpkTo">🏁 Arrivo</button><button type="button" class="chip" id="mpkNoArr">Senza arrivo</button>';
+  bt.insertBefore(w,bt.firstChild);
+  $('mpkFrom').addEventListener('click',function(){MPK.step='from';mpkTabs();mpkInfo();});
+  $('mpkTo').addEventListener('click',function(){MPK.step='to';mpkTabs();mpkInfo();});
+  $('mpkNoArr').addEventListener('click',function(){opts.arr='';store.set('arr','');mpkArrOpt();$('selArr').value='';mpkRefresh();mpkInfo();bmDraw();});}
+function mpkDraw(x){
+  function pin(P,col,txt){if(!P)return;var q=bmS(P.x,P.z);x.save();x.fillStyle=col;x.strokeStyle='#0d1520';x.lineWidth=2;
+    x.beginPath();x.moveTo(q[0],q[1]);x.lineTo(q[0]-9,q[1]-16);x.arc(q[0],q[1]-20,10,Math.PI*.8,Math.PI*2.2);x.closePath();x.fill();x.stroke();
+    x.fillStyle='#0d1520';x.font='700 12px "Saira Semi Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,q[0],q[1]-20);
+    var n=P.n||'';x.font='700 13px "Saira Semi Condensed",sans-serif';x.textBaseline='bottom';x.lineWidth=4;x.strokeStyle='#0d1520';x.strokeText(n,q[0],q[1]-33);x.fillStyle=col;x.fillText(n,q[0],q[1]-33);x.restore();}
+  pin(mpkArrXZ(),'#ffa02e','A');pin(mpkFromXZ(),'#3ecf6e','P');}
+function mpkOpen(){
+  if(opts.track!=='cio'){var r=$('trk_cio');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));}
+  if(world!=='net'||!NET)return;mpkUI();BM.menu=true;MPK.step='from';
+  bmOpen(true);if(!BM.on){BM.menu=false;return;}
+  $('bmClose').textContent='Fatto';$('bmCar').hidden=true;mpkTabs();mpkInfo();
+  var F=mpkFromXZ();if(F){BM.k=Math.max(BM.fit,.012);BM.cx=F.x;BM.cz=F.z;}bmDraw();}
+function mpkClose(){BM.menu=false;$('bmClose').textContent='Riprendi';$('bmCar').hidden=false;var w=$('mpkTabs');if(w)w.remove();}
+/* la ricerca di paese e via, nel menu, sceglie la partenza o l'arrivo */
+var mpkNSD=netSetDest;netSetDest=function(node){if(BM.menu&&BM.on){MPK.hit=node;return;}return mpkNSD.apply(this,arguments);};
+if(typeof msrGoStreet==='function'){var mpkMGS=msrGoStreet;msrGoStreet=function(name){if(!(BM.menu&&BM.on))return mpkMGS.apply(this,arguments);
+  MPK.hit=-1;var sr=nrun.route;nrun.route=null;try{mpkMGS.apply(this,arguments);}finally{nrun.route=sr;}
+  if(MPK.hit>=0)mpkSet(NET.nx[MPK.hit],NET.nz[MPK.hit],name+(MSR.town?', '+MSR.town.n:''),null);};}
+$('btnMpk').addEventListener('click',mpkOpen);
+/* ================= fine scelta sulla mappa ================= */
 })();
 </script>
 
