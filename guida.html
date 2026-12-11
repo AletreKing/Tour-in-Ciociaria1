@@ -12,7 +12,8 @@
 <link rel="icon" type="image/png" href="liceo-32.png">
 <link rel="apple-touch-icon" href="liceo-180.png">
 <meta name="robots" content="noindex,nofollow">
-<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}#credits{margin:10px 0 0;font-size:11px;line-height:1.4;opacity:.62}
+</style>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});</script>
 </head>
 <body>
@@ -437,6 +438,7 @@ body.radioOk #btnRadio{display:inline-flex!important}
         </div>
         <p class="note" id="mpMsg" aria-live="polite"></p>
       </fieldset>
+       <p class="cred" id="credits">Rilievo: TINITALY 1.1 (Tarquini S. et al., INGV, CC BY 4.0) · Strade, edifici e fiumi: © contributori OpenStreetMap · Rilievo lontano: Copernicus DEM (© DLR e Airbus, programma Copernicus)</p>
       <ul class="how">
         <li><b>Pollice sinistro</b>Gas in alto, freno sotto, freno a mano a fianco (on/off).</li>
         <li><b>Pollice destro</b>Leva del cambio: sei marce, folle e retromarcia.</li>
@@ -1309,7 +1311,7 @@ function demLoad(){
   if(DEM)return;
   var raw=JSON.parse($('demData').textContent);
   function g(o){var b=atob(o.b64),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);o.h=new Int16Array(u.buffer);delete o.b64;return o;}
-  DEM={f:g(raw.fine),c:g(raw.coarse)};
+  DEM={f:g(raw.fine),c:g(raw.coarse)};if(DEMT)DEM.t=DEMT;
   /* nei centri abitati: Copernicus GLO-30, un punto ogni 30 m (raccordato alla griglia larga ai bordi) */
   try{var el=document.getElementById('demHi');if(el){var hj=JSON.parse(el.textContent),bs=atob(hj.b64),L=bs.length,u8=new Uint8Array(L),q;for(q=0;q<L;q++)u8[q]=bs.charCodeAt(q);
     var n=hj.n,pos=0,M=new Map();function i16(){var v=u8[pos]|(u8[pos+1]<<8);pos+=2;return v>32767?v-65536:v;}
@@ -1324,7 +1326,18 @@ function demG(G,x,z){
   var i=Math.min(G.nx-2,Math.floor(fx)),j=Math.min(G.nz-2,Math.floor(fz)),u=fx-i,v=fz-j,h=G.h,n=G.nx,a=h[j*n+i],b=h[j*n+i+1],c=h[(j+1)*n+i],d=h[(j+1)*n+i+1];
   return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
 }
-function demH(x,z){if(!DEM)return 0;var hh=demHi(x,z);if(hh!=null)return hh;var h=demG(DEM.f,x,z);if(h==null)h=demG(DEM.c,x,z);return h==null?0:h;}
+function demT(x,z){var G=DEM.t;if(!G)return null;var fx=(x-G.x0)/G.d,fz=(z-G.z0)/G.d;if(fx<0||fz<0||fx>G.nx-1||fz>G.nz-1)return null;
+  var i=Math.min(G.nx-2,Math.floor(fx)),j=Math.min(G.nz-2,Math.floor(fz)),u=fx-i,v=fz-j,h=G.h,n=G.nx,a=h[j*n+i],b=h[j*n+i+1],c=h[(j+1)*n+i],d=h[(j+1)*n+i+1];
+  return(a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v)*G.q;}
+/* il rilievo vecchio (Copernicus), usato fuori da TINITALY e per riallineare fiumi e laghi */
+function demHOld(x,z){if(!DEM)return 0;var hh=demHi(x,z);if(hh!=null)return hh;var h=demG(DEM.f,x,z);if(h==null)h=demG(DEM.c,x,z);return h==null?0:h;}
+/* nei centri abitati (blocchi a 30 m già tarati a mano: edifici, mura, piazze) resta il rilievo di prima, raccordato a TINITALY in 200 m ai bordi */
+function demHiW(x,z){var H=DEM.hi;if(!H)return 0;var B=H.B,bx=Math.floor(x/B),bz=Math.floor(z/B);if(!H.M.has(nk(bx,bz)))return 0;
+  var fx=x-bx*B,fz=z-bz*B,d=1e9,L=200,M=H.M;
+  if(!M.has(nk(bx-1,bz)))d=Math.min(d,fx);if(!M.has(nk(bx+1,bz)))d=Math.min(d,B-fx);if(!M.has(nk(bx,bz-1)))d=Math.min(d,fz);if(!M.has(nk(bx,bz+1)))d=Math.min(d,B-fz);
+  if(!M.has(nk(bx-1,bz-1)))d=Math.min(d,Math.hypot(fx,fz));if(!M.has(nk(bx+1,bz-1)))d=Math.min(d,Math.hypot(B-fx,fz));if(!M.has(nk(bx-1,bz+1)))d=Math.min(d,Math.hypot(fx,B-fz));if(!M.has(nk(bx+1,bz+1)))d=Math.min(d,Math.hypot(B-fx,B-fz));
+  var w=clamp(d/L,0,1);return w*w*(3-2*w);}
+function demH(x,z){if(!DEM)return 0;var ht=demT(x,z);if(ht!=null){var hw=demHiW(x,z);if(hw>0){var h2=demHi(x,z);if(h2!=null)return ht+(h2-ht)*hw;}return ht;}var hh=demHi(x,z);if(hh!=null)return hh;var h=demG(DEM.f,x,z);if(h==null)h=demG(DEM.c,x,z);return h==null?0:h;}
 function nk(a,b){return (a+5000)*10000+(b+5000);}
 function netLoad(){
   if(NET)return NET;
@@ -14431,11 +14444,34 @@ function start(saved){
   if(saved&&['city','hw','fi','cio'].indexOf(saved.track)>=0)opts.track=saved.track;
   destInit();$('trk_'+opts.track).checked=true;setTrack(opts.track);scLoad();scHash();destSync();scModes();
   buildCarCards();mpMsg(MP_HELP);mpDraw();buildCar();drawTach();resetRace();drawContinue();autoDraw();drawHb();knobToGear();drawGate();segSync();resize();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);BOOT=true;
 }
+/* ================= rilievo TINITALY 1.1 (INGV, CC BY 4.0): un punto ogni 30 m su tutta la zona del gioco, scaricato all'avvio
+   (file compresso a parte, ~4,7 MB, poi resta nella cache). Se il browser è vecchio o il file non arriva, si gioca con il rilievo di prima. ================= */
+var DEMT=null,DEMTI={"x0": -46898.0, "z0": -33069.0, "d": 30.0, "nx": 3076, "nz": 2336, "q": 0.2, "n": 7220195},BOOT=false;
+function demTiniDecode(u8){var I=DEMTI,nx=I.nx,nz=I.nz,H=new Int16Array(nx*nz),p=0,k=0;
+  for(var j=0;j<nz;j++)for(var i=0;i<nx;i++,k++){var v=0,s=0,b;do{b=u8[p++];v|=(b&127)<<s;s+=7;}while(b&128);v=(v>>>1)^-(v&1);
+    H[k]=v+(j?(i?H[k-1]+H[k-nx]-H[k-nx-1]:H[k-nx]):(i?H[k-1]:0));}
+  return{x0:I.x0,z0:I.z0,d:I.d,nx:nx,nz:nz,q:I.q,h:H};}
+/* fiumi e laghi hanno le quote calcolate sul rilievo vecchio: si spostano della stessa differenza (smussata) */
+function watDemFix(){if(!DEMT||!WAT||!WAT.R)return;demLoad();if(!DEM.t)return;
+  WAT.R.forEach(function(R){var n=R.x.length,d=new Float32Array(n),i,k;for(i=0;i<n;i++)d[i]=demH(R.x[i],R.z[i])-demHOld(R.x[i],R.z[i]);
+    for(i=0;i<n;i++){var s=0,c=0;for(k=Math.max(0,i-4);k<=Math.min(n-1,i+4);k++){if(isFinite(d[k])){s+=d[k];c++;}}if(c)R.y[i]+=s/c;}});
+  (WAT.L||[]).forEach(function(L){var s=0,c=0;L.o.forEach(function(q){if(demT(q[0],q[1])!=null){s+=demH(q[0],q[1])-demHOld(q[0],q[1]);c++;}});if(c)L.y+=s/c;});
+  try{trHc.clear();trHf.clear();}catch(e){}}
+function demTiniPre(go){
+  var done=false,ov=null;function fin(){if(done)return;done=true;if(ov)ov.remove();try{watDemFix();}catch(e){}go();}
+  if(!('DecompressionStream' in window)||!window.fetch||/[?&]dem=old/.test(location.search)){fin();return;}
+  ov=document.createElement('div');ov.id='demLoad';ov.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9500;background:rgba(10,14,22,.85);color:#fff;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:999px;letter-spacing:.03em';ov.textContent='Carico il rilievo del territorio…';document.body.appendChild(ov);
+  var to=setTimeout(fin,30000);
+  fetch('dem/tini30.gz',{cache:'default'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
+    .then(function(b){var h=new Uint8Array(b,0,2);if(h[0]!==0x1f||h[1]!==0x8b)return b;   /* già decompresso dal server */
+      return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();})
+    .then(function(b){if(done)return;var u8=new Uint8Array(b);if(u8.length!==DEMTI.n)throw new Error('size');DEMT=demTiniDecode(u8);clearTimeout(to);fin();})
+    .catch(function(){clearTimeout(to);fin();});}
 var hot=window.claude&&window.claude.hot;
 try{if(hot&&hot.snapshot)hot.snapshot(function(){return{car:opts.car,track:opts.track};});}catch(e){}
-if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
+demTiniPre(function(){if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});});
 
 /* per le prove automatiche */
 netTerrM.polygonOffset=true;netTerrM.polygonOffsetFactor=5;netTerrM.polygonOffsetUnits=40;
@@ -14773,8 +14809,8 @@ window.addEventListener('keydown',function(e){if(CINE.on&&(e.key==='Escape'||e.k
   var row=document.querySelector('#start .startrow');if(row){var b=document.createElement('button');b.className='chip';b.type='button';b.id='btnIntro';b.textContent='▶ Introduzione';
     b.addEventListener('click',function(){try{audioInit();if(AC&&AC.state!=='running')AC.resume();}catch(e){}cineStart();});row.insertBefore(b,row.querySelector('#btnPass'));}
   var h=(location.hash||'').slice(1),q=/[?&]intro=(\d+)/.exec(location.search);
-  if(q){var qt=setInterval(function(){if(!SC.pois.length||!WAT.ready)return;clearInterval(qt);cineStart();if(CINE.mus){CINE.mus.stop();CINE.mus=null;}var B=CINE.BEAT,acc=0;for(var i=0;i<+q[1]&&i<CINE.shots.length;i++)acc+=CINE.shots[i].b;CINE.clk=acc*B+(+(/[?&]it=([\d.]+)/.exec(location.search)||[0,.5])[1]);CINE.freeze=/[?&]freeze/.test(location.search);},300);}   /* per le prove: ?intro=N parte dall'inquadratura N */
-  else if(!store.get('introV',0)&&!h&&state==='menu')setTimeout(cineTap,300);
+  if(q){var qt=setInterval(function(){if(!BOOT||!SC.pois.length||!WAT.ready)return;clearInterval(qt);cineStart();if(CINE.mus){CINE.mus.stop();CINE.mus=null;}var B=CINE.BEAT,acc=0;for(var i=0;i<+q[1]&&i<CINE.shots.length;i++)acc+=CINE.shots[i].b;CINE.clk=acc*B+(+(/[?&]it=([\d.]+)/.exec(location.search)||[0,.5])[1]);CINE.freeze=/[?&]freeze/.test(location.search);},300);}   /* per le prove: ?intro=N parte dall'inquadratura N */
+  else if(!store.get('introV',0)&&!h){var bt=setInterval(function(){if(!BOOT)return;clearInterval(bt);if(state==='menu')setTimeout(cineTap,300);},200);}
 })();
 })();
 </script>
