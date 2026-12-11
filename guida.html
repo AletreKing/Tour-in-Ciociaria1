@@ -14448,7 +14448,7 @@ function start(saved){
 }
 /* ================= rilievo TINITALY 1.1 (INGV, CC BY 4.0): un punto ogni 30 m su tutta la zona del gioco, scaricato all'avvio
    (file compresso a parte, ~4,7 MB, poi resta nella cache). Se il browser è vecchio o il file non arriva, si gioca con il rilievo di prima. ================= */
-var DEMT=null,DEMTI={"x0": -46898.0, "z0": -33069.0, "d": 30.0, "nx": 3076, "nz": 2336, "q": 0.2, "n": 7220195},BOOT=false;
+var DEMT=null,DEMTI={"x0": -46898.0, "z0": -33069.0, "d": 30.0, "nx": 3076, "nz": 2336, "q": 0.2, "n": 7221006},BOOT=false;
 function demTiniDecode(u8){var I=DEMTI,nx=I.nx,nz=I.nz,H=new Int16Array(nx*nz),p=0,k=0;
   for(var j=0;j<nz;j++)for(var i=0;i<nx;i++,k++){var v=0,s=0,b;do{b=u8[p++];v|=(b&127)<<s;s+=7;}while(b&128);v=(v>>>1)^-(v&1);
     H[k]=v+(j?(i?H[k-1]+H[k-nx]-H[k-nx-1]:H[k-nx]):(i?H[k-1]:0));}
