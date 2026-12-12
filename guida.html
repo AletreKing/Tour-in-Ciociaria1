@@ -455,7 +455,7 @@ body.radioOk #btnRadio{display:inline-flex!important}
       <div class="opt"><span>Leva del cambio</span><div class="seg" id="segGear"><button type="button" id="gearH" data-v="h">Griglia a H</button><button type="button" id="gearS" data-v="seq">Sequenziale</button><button type="button" id="gearA" data-v="auto">Automatico</button></div></div>
       <div class="opt"><span>Sensibilità dello sterzo</span><div class="seg" id="segSens"><button type="button" id="sens0" data-v="0">Bassa</button><button type="button" id="sens1" data-v="1">Media</button><button type="button" id="sens2" data-v="2">Alta</button></div></div>
       <div class="opt"><span>Comandi</span><div class="seg" id="segCtl"><button type="button" data-v="ped">Gas e freno</button><button type="button" data-v="joy">Joystick</button></div></div>
-      <div class="opt"><span>Autovelox</span><div class="seg" id="segCam"><button type="button" data-v="1">Attivi</button><button type="button" data-v="0">Spenti</button></div></div>
+      <div class="opt"><span>Autovelox e controlli</span><div class="seg" id="segCam"><button type="button" data-v="1">Attivi</button><button type="button" data-v="0">Spenti</button></div></div>
       <div class="opt"><span>Esame per riavere la patente</span><div class="seg" id="segQuiz"><button type="button" data-v="1">Sì, quiz</button><button type="button" data-v="0">No</button></div></div>
       <div class="opt"><span>Suono del motore</span><div class="seg" id="segSnd"><button type="button" id="snd1" data-v="1">Acceso</button><button type="button" id="snd0" data-v="0">Spento</button></div></div>
       <div class="opt"><span>Percorso a tappe</span><select id="selPerc" style="font:inherit;font-size:14px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:100%"><option value="free">Nessuno: esplorazione libera</option></select></div>
@@ -14854,6 +14854,154 @@ var pasTr0=trSync;trSync=function(dt){pasTr0(dt);
   if(near&&!PSTA.g){try{PSTA.g=pasStairs();}catch(e){PSTA.err=String(e);PSTA.g=new THREE.Group();}}
   if(PSTA.g){PSTA.g.visible=near;if(near)PSTA.g.position.set(PSC.x-OX,0,PSC.z-OZ);}};
 /* ================= fine gradini di Pastena ================= */
+/* ================= CONTROLLI: due vigili a piedi in ogni paese, pattuglie di Carabinieri e Polizia sulle strade veloci,
+   multe per chi imbocca un senso vietato (divieto di accesso, artt. 6-7: 42 € in paese, 87 € fuori) e per chi prosegue contromano
+   (art. 143: 167 €, 4 punti). Le multe le fa solo chi ti vede: un vigile vicino o una pattuglia. Tutto si spegne con «Autovelox e controlli: spenti». ================= */
+var VIG={list:null,pat:null,ww:{e:-1,d:0,lt:0,ent:false,cont:false,lastE:-1}};
+function vigRnd(o){o.seed=(o.seed*9301+49297)%233280;return o.seed/233280;}
+function vigInit(){
+  if(VIG.list||!NET||!NET.D)return;mobInit();if(!MOB.list)return;VIG.list=[];
+  MOB.list.forEach(function(m){for(var k=0;k<2;k++)VIG.list.push({m:m,seed:(m.seed+k*7919+1)%233280,path:null,g:null,s:0,dir:1,wait:0,away:true,x:0,z:0,h:0});});
+}
+/* un tratto di marciapiede in paese: lungo una via (non strade veloci, ponti o gallerie), a lato della carreggiata */
+function vigPath(v){
+  var m=v.m,P=NET.P,G=NET.grid,cand=[],cx=Math.floor(m.cx/NG),cz=Math.floor(m.cz/NG),R=Math.ceil(m.r/NG)+1;
+  for(var i=-R;i<=R;i++)for(var j=-R;j<=R;j++){var a=G.get(nk(cx+i,cz+j));if(!a)continue;a.forEach(function(q){var e=NET.E[P.e[q]];if(e.br||e.tu||e.link||e.cls<2||e.len<40)return;var mx=(P.x0[q]+P.x1[q])/2,mz=(P.z0[q]+P.z1[q])/2;if(Math.hypot(mx-m.cx,mz-m.cz)>m.r*.8)return;cand.push(q);});}
+  if(!cand.length)return null;
+  for(var tr=0;tr<12;tr++){
+    var q=cand[Math.floor(vigRnd(v)*cand.length)],e=NET.E[P.e[q]],p=e.p,sd=vigRnd(v)<.5?1:-1,xs=[],zs=[],ss=[],acc=0;
+    for(var k=0;k<p.length;k+=2){var k0=Math.max(0,k-2),k1=Math.min(p.length-2,k+2),dx=p[k1]-p[k0],dz=p[k1+1]-p[k0+1],L=Math.hypot(dx,dz)||1,x=p[k]+dz/L*sd*(e.half+1.15),z=p[k+1]-dx/L*sd*(e.half+1.15);
+      if(xs.length){acc+=Math.hypot(x-xs[xs.length-1],z-zs[zs.length-1]);}xs.push(x);zs.push(z);ss.push(acc);if(acc>260)break;}
+    if(acc<30)continue;
+    var wet=false;if(typeof wOn==='function')for(var w=0;w<xs.length;w+=2)if(wOn(xs[w],zs[w],.6)){wet=true;break;}
+    if(wet)continue;
+    return{x:xs,z:zs,s:ss,L:acc,e:P.e[q]};
+  }
+  return null;
+}
+function vigAt(v){var P=v.path,i=0;while(i<P.s.length-2&&P.s[i+1]<v.s)i++;var L=(P.s[i+1]-P.s[i])||1,t=clamp((v.s-P.s[i])/L,0,1);
+  v.x=P.x[i]+(P.x[i+1]-P.x[i])*t;v.z=P.z[i]+(P.z[i+1]-P.z[i])*t;var hx=(P.x[i+1]-P.x[i])*v.dir,hz=(P.z[i+1]-P.z[i])*v.dir;v.h=Math.atan2(hx,hz);}
+/* la figura: divisa blu scuro, berretto e cinturone bianchi; gambe e braccia si muovono camminando */
+var VIGM=null;
+function vigMats(){if(VIGM)return VIGM;VIGM={vb:new THREE.MeshLambertMaterial({color:0x1d2b4a}),vw:new THREE.MeshLambertMaterial({color:0xf5f5f5}),sk:new THREE.MeshLambertMaterial({color:0xd6a985}),blk:new THREE.MeshLambertMaterial({color:0x151515}),
+  cc:new THREE.MeshLambertMaterial({color:0x111a2e}),red:new THREE.MeshLambertMaterial({color:0xc4161c}),ps:new THREE.MeshLambertMaterial({color:0x34507a}),pale:new THREE.MeshBasicMaterial({color:0xd8262e})};return VIGM;}
+function vigFigure(kind){
+  var M=vigMats(),body=kind==='cc'?M.cc:kind==='ps'?M.ps:M.vb,g=new THREE.Group(),legs=[],arms=[];
+  [.1,-.1].forEach(function(lx){var piv=new THREE.Group();piv.position.set(lx,.86,0);var leg=new THREE.Mesh(new THREE.BoxGeometry(.16,.86,.18),body);leg.position.y=-.43;piv.add(leg);
+    if(kind==='cc'){var st=new THREE.Mesh(new THREE.BoxGeometry(.02,.8,.19),M.red);st.position.set(lx>0?.085:-.085,-.43,0);piv.add(st);}   /* la banda rossa dei Carabinieri */
+    var sh=new THREE.Mesh(new THREE.BoxGeometry(.17,.1,.26),M.blk);sh.position.set(0,-.84,.04);piv.add(sh);g.add(piv);legs.push(piv);});
+  var tor=new THREE.Mesh(new THREE.BoxGeometry(.46,.6,.26),body);tor.position.y=1.16;g.add(tor);
+  var belt=new THREE.Mesh(new THREE.BoxGeometry(.48,.08,.28),M.vw);belt.position.y=.9;g.add(belt);
+  if(kind==='vig'){var band=new THREE.Mesh(new THREE.BoxGeometry(.06,.66,.28),M.vw);band.position.set(0,1.18,0);band.rotation.z=.6;g.add(band);}   /* bandoliera bianca */
+  [.29,-.29].forEach(function(ax){var piv=new THREE.Group();piv.position.set(ax,1.42,0);var arm=new THREE.Mesh(new THREE.BoxGeometry(.13,.56,.14),body);arm.position.y=-.28;piv.add(arm);
+    var hand=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,.12),kind==='vig'?M.vw:M.sk);hand.position.y=-.6;piv.add(hand);g.add(piv);arms.push(piv);});
+  var head=new THREE.Mesh(new THREE.BoxGeometry(.22,.24,.22),M.sk);head.position.y=1.6;g.add(head);
+  var hat=new THREE.Mesh(new THREE.BoxGeometry(.28,.1,.3),kind==='vig'?M.vw:body);hat.position.y=1.76;g.add(hat);
+  var visor=new THREE.Mesh(new THREE.BoxGeometry(.26,.03,.12),M.blk);visor.position.set(0,1.72,.17);g.add(visor);
+  g.userData={legs:legs,arms:arms};return g;
+}
+function vigWalkAnim(g,ph,walking){var u=g.userData,a=walking?Math.sin(ph)*.55:0;u.legs[0].rotation.x=a;u.legs[1].rotation.x=-a;u.arms[0].rotation.x=-a*.8;u.arms[1].rotation.x=a*.8;}
+function vigTick(dt){
+  if(world!=='net'||!NET)return;vigInit();if(!VIG.list)return;
+  VIG.list.forEach(function(v){
+    var d=Math.hypot(v.m.cx-car.x,v.m.cz-car.z);
+    if(d>1600||!opts.cam){v.away=true;if(v.g){scene.remove(v.g);v.g=null;}return;}
+    if(v.away){v.away=false;v.path=vigPath(v);if(v.path){v.s=vigRnd(v)*v.path.L;v.dir=vigRnd(v)<.5?1:-1;}}
+    if(!v.path)return;
+    if(!paused){if(v.wait>0)v.wait-=dt;else{v.s+=v.dir*1.2*dt;if(v.s<0||v.s>v.path.L){v.s=clamp(v.s,0,v.path.L);v.dir=-v.dir;v.wait=2+vigRnd(v)*3;}}}
+    vigAt(v);
+    var dp=Math.hypot(v.x-car.x,v.z-car.z);
+    if(dp<420&&!v.g){v.g=vigFigure('vig');scene.add(v.g);}else if(dp>480&&v.g){scene.remove(v.g);v.g=null;}
+    if(v.g){v.g.position.set(v.x-OX,gndY(v.x,v.z),v.z-OZ);v.g.rotation.y=v.h;vigWalkAnim(v.g,v.s*5.2,v.wait<=0);}
+  });
+}
+/* ---------- pattuglie sulle strade veloci (autostrada, superstrade, Casilina): poche, una ogni 15 km circa per strada ---------- */
+var PATTEX={};
+function patTexture(kind){
+  if(PATTEX[kind])return PATTEX[kind];var c=document.createElement('canvas');c.width=512;c.height=128;var x=c.getContext('2d');
+  if(kind==='cc'){x.fillStyle='#16203a';x.fillRect(0,0,512,128);x.fillStyle='#c4161c';x.fillRect(0,78,512,14);x.fillStyle='#fff';x.font='800 44px "Saira Semi Condensed","Arial Narrow",Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('CARABINIERI',256,40);}
+  else{x.fillStyle='#2f5ea8';x.fillRect(0,0,512,128);x.fillStyle='#f4f6f8';x.fillRect(0,76,512,16);x.fillStyle='#fff';x.font='800 48px "Saira Semi Condensed","Arial Narrow",Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('POLIZIA',256,40);}
+  PATTEX[kind]=new THREE.CanvasTexture(c);return PATTEX[kind];
+}
+function patInit(){
+  if(VIG.pat||!NET)return;VIG.pat=[];var cand=[],rs={seed:4242};
+  NET.E.forEach(function(e){var cas=/casilina/i.test(e.name||'')||/^S[SR] ?6$/i.test(e.ref||'');if(e.link||e.br||e.tu||!(e.cls<=1||cas))return;
+    var key=(e.ref||e.name||'')+'|'+(cas?'cas':e.cls),p=e.p,acc=0;
+    var sg=e.ow===-1?-1:1;   /* verso di marcia: la pattuglia sta sulla corsia di emergenza a destra */
+    for(var i=2;i<p.length;i+=2){var dx=(p[i]-p[i-2])*sg,dz=(p[i+1]-p[i-1])*sg,L=Math.hypot(dx,dz);acc+=L;if(acc>=400&&L>1){acc=0;cand.push({x:p[i],z:p[i+1],ux:dx/L,uz:dz/L,key:key,half:e.half,ow:!!e.ow});}}});
+  cand.forEach(function(c){for(var k=0;k<VIG.pat.length;k++){var f=VIG.pat[k];if(f.key!==c.key)continue;if(Math.hypot(f.rx-c.x,f.rz-c.z)<15000)return;}
+    /* lontano dagli autovelox fissi: un controllo alla volta */
+    for(var n=0;n<NCAM.length;n++)if(Math.hypot(NCAM[n].x-c.x,NCAM[n].z-c.z)<2500)return;
+    VIG.pat.push({rx:c.x,rz:c.z,ux:c.ux,uz:c.uz,half:c.half,key:c.key,kind:VIG.pat.length%2?'ps':'cc',pos:null,g:null,hit:false,tried:false});});
+}
+function patPlace(t){
+  for(var off=1.15;off<=4;off+=.5){var x=t.rx-t.uz*(t.half+off),z=t.rz+t.ux*(t.half+off);   /* a destra di chi viaggia: (-uz, ux) */
+    var H=[[2,.9],[2,-.9],[-2,.9],[-2,-.9],[0,0]].map(function(c){return gndY(x+t.ux*c[0]+t.uz*c[1],z+t.uz*c[0]-t.ux*c[1]);});
+    if(Math.max.apply(null,H)-Math.min.apply(null,H)<.6&&!(typeof wOn==='function'&&wOn(x,z,1)))return{x:x,z:z,y:(H[0]+H[1]+H[2]+H[3])/4,ux:t.ux,uz:t.uz};}
+  return null;
+}
+function patMesh(t){
+  var M=vigMats(),kind=t.kind,g=new THREE.Group(),side=new THREE.MeshLambertMaterial({map:patTexture(kind)}),base=new THREE.MeshLambertMaterial({color:kind==='cc'?0x16203a:0x2f5ea8}),
+      top=new THREE.MeshLambertMaterial({color:kind==='cc'?0x16203a:0xf4f6f8}),glass=new THREE.MeshLambertMaterial({color:0x1a222c}),blue=new THREE.MeshBasicMaterial({color:0x2a6cff});
+  var body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.78,4.5),[side,side,top,base,base,base]);body.position.y=.74;g.add(body);
+  var cab=new THREE.Mesh(new THREE.BoxGeometry(1.62,.55,2.3),glass);cab.position.set(0,1.4,-.2);g.add(cab);
+  var roof=new THREE.Mesh(new THREE.BoxGeometry(1.52,.08,2.1),top);roof.position.set(0,1.71,-.2);g.add(roof);
+  var bar=new THREE.Mesh(new THREE.BoxGeometry(1.15,.14,.3),blue);bar.position.set(0,1.82,-.15);g.add(bar);t.bar=bar;
+  [[.8,1.4],[-.8,1.4],[.8,-1.4],[-.8,-1.4]].forEach(function(w){var wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.25,14),M.blk);wh.rotation.z=Math.PI/2;wh.position.set(w[0],.34,w[1]);g.add(wh);});
+  /* l'agente in piedi accanto all'auto, verso la strada, con la paletta */
+  var man=vigFigure(kind);man.position.set(1.5,0,1.4);man.rotation.y=Math.PI/2;g.add(man);   /* lato strada, rivolto al traffico */
+  var stick=new THREE.Mesh(new THREE.BoxGeometry(.03,.32,.03),M.blk);stick.position.set(0,-.72,.06);man.userData.arms[0].add(stick);
+  var disc=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.02,16),M.pale);disc.rotation.x=Math.PI/2;disc.position.set(0,-.92,.06);man.userData.arms[0].add(disc);
+  man.userData.arms[0].rotation.x=-.5;
+  g.rotation.y=Math.atan2(t.pos.ux,t.pos.uz);return g;
+}
+function patTick2(dt){
+  if(world!=='net'||!NET)return;patInit();if(!VIG.pat)return;
+  VIG.pat.forEach(function(t){
+    var d=Math.hypot(t.rx-car.x,t.rz-car.z);
+    if(d>900||!opts.cam){if(t.g){scene.remove(t.g);t.g=null;}if(d>1500){t.hit=false;}return;}
+    if(!t.tried){t.tried=true;t.pos=patPlace(t);}
+    if(!t.pos)return;
+    if(!t.g){t.g=patMesh(t);scene.add(t.g);}
+    t.g.position.set(t.pos.x-OX,t.pos.y,t.pos.z-OZ);if(t.bar)t.bar.material.color.setHex(Math.floor(gameT*2)%2?0x2a6cff:0x0b2a7a);
+    if(state!=='drive'||paused||WALK.on||auto.on||(SC&&SC.auto))return;
+    if(d<22&&!t.hit){t.hit=true;var v=Math.hypot(car.vx,car.vz)*3.6,lim=SC.limit||90,ex=patExcess(v,lim);
+      if(ex>0)patLose(patPts(ex),(t.kind==='cc'?'Carabinieri':'Polizia Stradale')+', controllo con il telelaser: '+Math.round(v)+' km/h con limite '+lim+' · multa da '+patEur(ex)+' €');
+      else say((t.kind==='cc'?'Pattuglia dei Carabinieri':'Pattuglia della Polizia Stradale')+': velocità regolare, buon viaggio','good',2400);}
+    if(d>120)t.hit=false;
+  });
+}
+/* le auto delle pattuglie sono ostacoli veri */
+var vigMH0=mobHit;mobHit=function(px,pz,r){var best=vigMH0(px,pz,r);if(!VIG.pat)return best;
+  VIG.pat.forEach(function(t){if(!t.g||!t.pos)return;var ux=t.pos.ux,uz=t.pos.uz,dx=px-t.pos.x,dz=pz-t.pos.z,lz=dx*ux+dz*uz,lx=dx*uz-dz*ux;
+    if(Math.abs(lx)>4||Math.abs(lz)>5)return;var qx=clamp(lx,-.92,.92),qz=clamp(lz,-2.25,2.25),ex=lx-qx,ez=lz-qz,dd=Math.hypot(ex,ez);if(dd>=r)return;
+    var pen=r-dd;if(dd>1e-6){ex/=dd;ez/=dd;}else{ex=lx<0?-1:1;ez=0;}var nx=ex*uz+ez*ux,nz=-ex*ux+ez*uz;if(!best||pen>best.pen)best={nx:nx,nz:nz,pen:pen};});
+  return best;};
+/* ---------- senso vietato e contromano: chi ti vede? ---------- */
+function vigWitness(){
+  var w=null;
+  if(VIG.list)VIG.list.forEach(function(v){if(w||!v.path||v.away)return;if(Math.hypot(v.x-car.x,v.z-car.z)<75)w={who:'vig',n:v.m.n};});
+  if(!w&&MOB.list)MOB.list.forEach(function(m){if(w||!m.pos||!m.g)return;if(Math.hypot(m.pos.x-car.x,m.pos.z-car.z)<75)w={who:'vig',n:m.n};});
+  if(!w&&VIG.pat)VIG.pat.forEach(function(t){if(w||!t.pos)return;if(Math.hypot(t.pos.x-car.x,t.pos.z-car.z)<260)w={who:t.kind};});
+  return w;
+}
+function vigWho(w){return w.who==='vig'?'Un vigile della Polizia Locale'+(w.n?' di '+w.n:''):w.who==='cc'?'Una pattuglia dei Carabinieri':'Una pattuglia della Polizia Stradale';}
+function wrongTick(dt){
+  var W=VIG.ww;
+  if(world!=='net'||!NET||state!=='drive'||paused||WALK.on||auto.on||(SC&&SC.auto)||!opts.cam){W.e=-1;return;}
+  var sp=Math.hypot(car.vx,car.vz),pr=sp>1.5?netProbe(car.x,car.z):null,wrong=false,e=null;
+  if(pr){e=NET.E[pr.e];if(e.ow&&!e.br&&pr.d<e.half+.8){var P=NET.P,q=pr.p,dx=(P.x1[q]-P.x0[q])*e.ow,dz=(P.z1[q]-P.z0[q])*e.ow,L=Math.hypot(dx,dz)||1;wrong=(car.vx*dx+car.vz*dz)/(sp*L)<-.6;}}
+  if(!wrong){W.lt+=dt;if(W.lt>2.5){W.e=-1;W.d=0;W.ent=false;W.cont=false;}return;}
+  W.lt=0;
+  if(W.e!==pr.e){var fresh=W.e<0;W.e=pr.e;if(fresh){W.d=0;W.ent=false;W.cont=false;}}
+  W.d+=sp*dt;
+  if(W.d>8&&!W.ent){var w=vigWitness();if(w){W.ent=true;var town=w.who==='vig';
+    patLose(0,vigWho(w)+' ti ha visto entrare in un senso vietato (divieto di accesso, artt. 6 e 7 del Codice della strada) · multa da '+(town?42:87)+' €');
+    try{if(navigator.vibrate)navigator.vibrate([40,30,40]);}catch(e2){}}}
+  if(W.d>70&&!W.cont){var w2=vigWitness();if(w2){W.cont=true;W.ent=true;patLose(4,vigWho(w2)+': stai circolando contromano (art. 143) · multa da 167 €');}}
+}
+var vigTr0=trSync;trSync=function(dt){vigTr0(dt);try{vigTick(dt);patTick2(dt);wrongTick(dt);}catch(e){}};
+/* ================= fine controlli ================= */
 })();
 </script>
 
