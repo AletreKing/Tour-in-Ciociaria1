@@ -14833,7 +14833,7 @@ function pasStairs(){
     var tx=uz,tz=-ux;   /* di lato */
     if(drop<.25){rbox(S,W2*2,.25,L,a,(A[0]+B[0])/2,Math.max(yA,yB)+.02,(A[1]+B[1])/2);continue;}
     var N=Math.max(3,Math.round(drop/.17)),tl=L/N,rs=drop/N;
-    for(var k=0;k<N;k++){var c=(k+.5)/N,cx=A[0]+dx*c,cz=A[1]+dz*c,c0=k/N,c1=(k+1)/N,top=Math.max(Y(A[0]+dx*c0,A[1]+dz*c0),Y(A[0]+dx*c1,A[1]+dz*c1)+.12)+.04,bot=Math.min(Y(A[0]+dx*c0,A[1]+dz*c0),Y(A[0]+dx*c1,A[1]+dz*c1))-.45;
+    for(var k=0;k<N;k++){var c=(k+.5)/N,cx=A[0]+dx*c,cz=A[1]+dz*c,c0=k/N,c1=(k+1)/N,top=Math.max(Y(A[0]+dx*c0,A[1]+dz*c0),Y(A[0]+dx*c1,A[1]+dz*c1)+.12)+.2,bot=Math.min(Y(A[0]+dx*c0,A[1]+dz*c0),Y(A[0]+dx*c1,A[1]+dz*c1))-.45;
       rbox(S,W2*2,top-bot,tl+.02,a,cx,(top+bot)/2,cz);
       [-1,1].forEach(function(sd){rbox(K,.28,top-bot+.3,tl+.02,a,cx+tx*sd*(W2+.14),(top+bot+.3)/2,cz+tz*sd*(W2+.14));});}
     /* corrimano sul lato a valle (quello più lontano dalla parete): pali ogni ~2,5 m e corrente */
@@ -14844,7 +14844,7 @@ function pasStairs(){
   /* pianerottoli alle svolte */
   for(var i=1;i<P.length-1;i++){var y=Y(P[i][0],P[i][1]);rbox(S,2.4,.5,2.4,0,P[i][0],y-.2,P[i][1]);}
   var g=new THREE.Group();
-  g.add(S.mesh(new THREE.MeshLambertMaterial({color:0xa39b8b})));g.add(K.mesh(new THREE.MeshLambertMaterial({color:0x7a7367})));g.add(W.mesh(new THREE.MeshLambertMaterial({color:0x6b4a2e})));
+  g.add(S.mesh(new THREE.MeshLambertMaterial({color:0x8f887b})));g.add(K.mesh(new THREE.MeshLambertMaterial({color:0x7a7367})));g.add(W.mesh(new THREE.MeshLambertMaterial({color:0x6b4a2e})));
   scene.add(g);return g;}
 var pasTr0=trSync;trSync=function(dt){pasTr0(dt);
   if(world!=='net'||!NET)return;var cx=WALK&&WALK.on&&typeof PW!=='undefined'&&PW.on?PW.x:car.x,cz=WALK&&WALK.on&&typeof PW!=='undefined'&&PW.on?PW.z:car.z,near=Math.hypot(cx-PSC.x,cz-PSC.z)<900;
