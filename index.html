@@ -516,7 +516,7 @@ body.radioOk #btnRadio{display:inline-flex!important}
       <p><span class="draft" id="cDraft">Bozza da verificare</span></p>
       <div id="cQuiz"></div>
       <p class="tot" id="cPts"></p>
-      <div class="acts"><a class="chip" id="cWiki" target="_blank" rel="noopener">Wikipedia</a><a class="chip" id="cMap" href="mappa.html">Torna alla mappa</a><button class="chip" id="cProp" type="button" hidden>Proponi foto, testo o 3D</button></div>
+      <div class="acts"><a class="chip" id="cWiki" target="_blank" rel="noopener">Wikipedia</a><a class="chip" id="cReal" target="_blank" rel="noopener" title="Apre il percorso in Google Maps fino al luogo vero">📍 Portami qui davvero</a><a class="chip" id="cMap" href="mappa.html">Torna alla mappa</a><button class="chip" id="cProp" type="button" hidden>Proponi foto, testo o 3D</button></div>
       <button class="go" id="cGo" type="button">Continua</button>
     </div>
   </div>
@@ -2821,6 +2821,9 @@ function scCard(p,opt){
   CDSG.render($('cGal'),p,p.foto);$('cMap').href='mappa.html#arrivo-'+p.id;
   CDSG.text($('cTxt'),p,true);CDSG.extras($('cExtra'),p);
   $('cDraft').hidden=true;
+  /* «Portami qui davvero»: percorso in Google Maps fino al luogo reale (dal telefono si apre l'app) */
+  var rl=$('cReal');if(rl){var KXr=Math.cos(41.62*Math.PI/180)*111320,la=41.62+p.z/110574,lo=13.5-p.x/KXr,fake=String(p.pk||'').indexOf('egg:')===0&&!/speleo/.test(p.pk);
+    if(isFinite(la)&&isFinite(lo)&&!fake){rl.href='https://www.google.com/maps/dir/?api=1&destination='+la.toFixed(6)+','+lo.toFixed(6);rl.hidden=false;}else rl.hidden=true;}
   var w=$('cWiki');if(p.w){var wl=p.w.split(':'),lang=wl.shift();w.href='https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent(wl.join(':').replace(/ /g,'_'));w.hidden=false;}else w.hidden=true;
   $('cPts').textContent=opt.pts?'+'+opt.pts+' punti per la scoperta':'';
   var q=opt.q,box=$('cQuiz');box.textContent='';
@@ -2907,7 +2910,7 @@ function scExtraQuiz(){
   SC.asked[i]=1;var more=m.quiz.some(function(q,k){return !SC.asked[k];});
   scCard(m.tappe[m.tappe.length-1],{q:m.quiz[i],next:more?'Avanti':'Concludi il percorso',after:scExtraQuiz});
   $('cName').textContent='Ultime domande';$('cTag').textContent=m.titolo;$('cCom').textContent='';
-  $('cTxt').textContent='Una domanda sul percorso appena concluso.';$('cDraft').hidden=true;$('cWiki').hidden=true;
+  $('cTxt').textContent='Una domanda sul percorso appena concluso.';$('cDraft').hidden=true;$('cWiki').hidden=true;if($('cReal'))$('cReal').hidden=true;
 }
 function scMissionEnd(){
   var m=SC.mission;race.done=true;race.time=gameT-(race.t0==null?gameT:race.t0);
