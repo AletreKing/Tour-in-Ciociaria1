@@ -15002,15 +15002,15 @@ function wrongTick(dt){
 }
 var vigTr0=trSync;trSync=function(dt){vigTr0(dt);try{vigTick(dt);patTick2(dt);wrongTick(dt);}catch(e){}};
 /* ================= fine controlli ================= */
-/* ================= MULTE IN EURO: si sommano; a 2.500 € il gioco si ferma (come la patente a zero punti) ================= */
-var MUL={eur:Math.max(0,+store.get('multe',0)||0),warn:false,LIM:2500};
+/* ================= MULTE IN EURO: si sommano; a 1.500 € il gioco si ferma (come la patente a zero punti) ================= */
+var MUL={eur:Math.max(0,+store.get('multe',0)||0),warn:false,LIM:1500};
 (function(){var row=document.createElement('div');row.className='row';row.id='rowMul';row.innerHTML='<span class="k">Multe</span><span class="v" id="mulTxt"></span>';var lap=document.querySelector('#nav .lap');if(lap)lap.appendChild(row);})();
-var mulLast='';function mulDraw(){var key=MUL.eur+'|'+world;if(key===mulLast)return;mulLast=key;var t=$('mulTxt');if(t){t.textContent=MUL.eur.toLocaleString('it-IT')+' €';t.style.color=MUL.eur>=2000?'#ff6b5a':MUL.eur>=1200?'#ffa02e':'';}var r=$('rowMul');if(r)r.hidden=world!=='net';}
+var mulLast='';function mulDraw(){var key=MUL.eur+'|'+world;if(key===mulLast)return;mulLast=key;var t=$('mulTxt');if(t){t.textContent=MUL.eur.toLocaleString('it-IT')+' €';t.style.color=MUL.eur>=1200?'#ff6b5a':MUL.eur>=800?'#ffa02e':'';}var r=$('rowMul');if(r)r.hidden=world!=='net';}
 mulDraw();
 function mulAdd(e){
   if(!(e>0))return;MUL.eur+=e;store.set('multe',MUL.eur);mulDraw();
   if(MUL.eur>=MUL.LIM){setTimeout(mulOver,1200);return;}
-  if(MUL.eur>=2000&&!MUL.warn){MUL.warn=true;setTimeout(function(){say('Attenzione: hai '+MUL.eur.toLocaleString('it-IT')+' € di multe. A 2.500 € il gioco si ferma','warn',4200);},4400);}
+  if(MUL.eur>=1200&&!MUL.warn){MUL.warn=true;setTimeout(function(){say('Attenzione: hai '+MUL.eur.toLocaleString('it-IT')+' € di multe. A 1.500 € il gioco si ferma','warn',4200);},4400);}
 }
 /* ogni multa passa da patLose con il testo «multa da N €»: da lì si prende l'importo */
 var mulPL0=patLose;patLose=function(n,msg){var m=/multa da ([\d.]+) €/.exec(msg||'');mulPL0(n,msg);if(m)mulAdd(+m[1].replace(/\./g,''));};
@@ -15018,7 +15018,7 @@ function mulOver(){
   if(MUL.eur<MUL.LIM||!$('patOv').hidden)return;
   paused=true;inp.kbGas=inp.kbBrake=inp.kbL=inp.kbR=false;inp.syncPedals();
   $('patOv').hidden=false;$('pqT').textContent='Troppe multe';$('pqR').textContent='';
-  $('pqN').textContent='Hai accumulato '+MUL.eur.toLocaleString('it-IT')+' € di multe: oltre 2.500 € il gioco si ferma.';
+  $('pqN').textContent='Hai accumulato '+MUL.eur.toLocaleString('it-IT')+' € di multe: a 1.500 € il gioco si ferma.';
   $('pqQ').textContent='Sul serio, multe così alte mettono in difficoltà una famiglia: rispettare limiti e segnali conviene. Puoi ricominciare da zero.';
   var A=$('pqA');A.textContent='';
   A.appendChild(patBtn('Ricomincia senza multe','go',function(){mulReset();$('patOv').hidden=true;paused=false;netReset(true);}));
